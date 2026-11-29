@@ -1,6 +1,6 @@
 # What CI checks, and how to adopt it
 
-`releaseready-guardrails` and the shared ESLint config ship in `@buildproveship/config` (one source for every repo).
+`buildproveship-guardrails` and the shared ESLint config ship in `@buildproveship/config` (one source for every repo).
 Every repo runs them in `pr.yml`. Merge only when `pr.yml` is green. GitHub enforces this: the buildproveship org is
 on GitHub Team, and org rulesets on buildproveship, frontend-ui, test-management and test-data-management require the
 `ci` check (`ci / ci` where it comes from the reusable workflow) on a branch up to date with `main`, with no bypass and
@@ -11,16 +11,16 @@ green (owner decision, 25 Nov 2026).
 ## Commands
 
 ```sh
-npx releaseready-guardrails            # every check (what pr.yml runs): static rules, knip, jscpd
-npx releaseready-guardrails --static   # the fast file rules only
-npx releaseready-guardrails sync       # write this skill and its .claude stub into the repo
-npx releaseready-guardrails baseline   # print allow entries for today's findings (reasons left empty)
+npx buildproveship-guardrails            # every check (what pr.yml runs): static rules, knip, jscpd
+npx buildproveship-guardrails --static   # the fast file rules only
+npx buildproveship-guardrails sync       # write this skill, buildproveship-rules and their .claude stubs into the repo
+npx buildproveship-guardrails baseline   # print allow entries for today's findings (reasons left empty)
 ```
 
 Each repo wraps the first in `npm run check:guardrails` and runs it from its check command. For Python repos,
 install the current published `@buildproveship/config` as a dev dependency using
 [the package README's registry setup](https://github.com/buildproveship/config#install), commit the resulting
-caret range and lockfile, and run `npx releaseready-guardrails` next to ruff, `mypy --strict`, vulture and pip-audit.
+caret range and lockfile, and run `npx buildproveship-guardrails` next to ruff, `mypy --strict`, vulture and pip-audit.
 
 ## Rules
 
@@ -35,6 +35,8 @@ caret range and lockfile, and run `npx releaseready-guardrails` next to ruff, `m
 | `copied-canonical-digest`         | a local `canonical()`, `canonicalJson`, `stableStringify` …                                                                                                                                                              | TM-06, TDM-21                 |
 | `copied-jwt-verifier`             | `jwtVerify`, `createRemoteJWKSet`, `jsonwebtoken`, `jwks-rsa`, PyJWT                                                                                                                                                     | TM-18, TDM-06                 |
 | `hand-written-archive-parser`     | `inflateRaw`/`inflateRawSync` or a ZIP local-file-header signature in source (use `fflate` or `yauzl`)                                                                                                                   | RR-08                         |
+| `hand-written-xml-parser`         | a regex with a negated `>` class or lazy wildcard between tag-shaped text, in a literal or `RegExp` string (use `fast-xml-parser` or `sax`)                                                                              | Nov 2026 review               |
+| `legacy-path-name`                | a tracked file or folder named `v1`, `legacy` or `compat`; generated sources and `contractPaths` entries are exempt                                                                                                      | Nov 2026 review               |
 | `copied-wcag-contrast`            | the sRGB luminance coefficients or linearisation constants                                                                                                                                                               | RPT-11                        |
 | `runtime-assert`                  | a Python `assert` statement outside test files (removed by `python -O`; use `if not …: raise`)                                                                                                                           | SonarCloud, 20 Nov 2026       |
 | `hardcoded-tmp`                   | a literal `"/tmp"` string in non-test source (publicly writable; use `mkdtemp`); allowlistable with a reason, e.g. a path inside a container                                                                             | SonarCloud, 20 Nov 2026       |
@@ -45,7 +47,7 @@ caret range and lockfile, and run `npx releaseready-guardrails` next to ruff, `m
 | `tracked-build-output`            | a tracked `dist/` or `build/` folder at any depth (one finding per folder, from `git ls-files`)                                                                                                                          | Nov 2026 review               |
 | `oversized-source-file`           | a non-generated source file (JS/TS/Python) over the line limit (default 1,000; `fileLength.maxLines`); `generated/`, `generated.*`, `*.generated.*`, `*.gen.*`, `*.min.js` and `fileLength.generated` globs do not count | Nov 2026 review               |
 | `readme-dated-history`            | README headings with a date or a ticket key; "Status as of <date>" lines                                                                                                                                                 | TDM-20, RPT-17, OBS-17        |
-| `skill-drift`                     | this skill differs from the published copy; AGENTS.md/CLAUDE.md missing or not pointing here                                                                                                                             | UA2-21                        |
+| `skill-drift`                     | this skill or `buildproveship-rules` differs from the published copy; AGENTS.md/CLAUDE.md missing or not pointing to both                                                                                                | UA2-21                        |
 | `unused-allow`                    | an allowlist entry that matches nothing, or whose `max` is higher than today's count                                                                                                                                     | —                             |
 | knip                              | unused files, exports, dependencies; unlisted dependencies and binaries                                                                                                                                                  | TDM-17, RPT-19, UA2-04/05     |
 | jscpd                             | duplicated JS/TS/Python above 1% (no repo may allow more)                                                                                                                                                                | RR-17, TM-23, UPF-15          |
@@ -60,10 +62,10 @@ Shared ESLint (`@buildproveship/config/eslint`), on every JS and TS file:
 | `no-only-tests/no-only-tests`                            | `describe.only`, `it.only`, `test.only` …                             |
 | `reportUnusedDisableDirectives`                          | a disable comment that no longer suppresses anything                  |
 
-## The allowlist: `releaseready-guardrails.json`
+## The allowlist: `buildproveship-guardrails.json`
 
 A finding that is correct here (the owning repo defines the primitive; the consumer of compatibility code is named)
-goes in the repo's `releaseready-guardrails.json`, never in an inline comment:
+goes in the repo's `buildproveship-guardrails.json`, never in an inline comment:
 
 ```json
 {

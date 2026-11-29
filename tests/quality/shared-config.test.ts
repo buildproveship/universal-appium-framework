@@ -58,3 +58,15 @@ test("docs/decisions.md records that appium and driver bumps are verified on a d
   assert.match(decisions, /uiautomator2/);
   assert.match(decisions, /xcuitest/);
 });
+
+test("the repo uses the buildproveship tool names and carries the synced rules skill (RRDPLAT-136)", () => {
+  const pkg = read("package.json");
+  assert.doesNotMatch(pkg, /releaseready/);
+  assert.match(pkg, /"check:guardrails": "buildproveship-guardrails"/);
+  assert.match(pkg, /"prepare": "buildproveship-hooks install"/);
+  assert.doesNotMatch(read("eslint.config.mjs"), /releaseready/);
+  assert.equal(
+    existsSync(resolve(root, "skills/buildproveship-rules/SKILL.md")),
+    true,
+  );
+});
