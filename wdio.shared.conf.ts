@@ -1,5 +1,5 @@
-import { allureReporter } from "@buildproveship/config/allure";
-import { loadEnv } from "@buildproveship/config/dotenv";
+import { allureReporter } from "@pamirascent/code-governance/allure";
+import { loadEnv } from "@pamirascent/code-governance/dotenv";
 
 loadEnv();
 

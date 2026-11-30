@@ -84,12 +84,12 @@ Run the same bounded checks before committing; `.github/workflows/pr.yml` runs t
 npm run check:offline
 ```
 
-The pull request workflow calls the shared CI in `buildproveship/config`, which installs locked
+The pull request workflow calls the shared CI in `pamirascent/code-governance`, which installs locked
 dependencies with `npm ci` and runs `npm run check:offline`. `.npmrc` sets `ignore-scripts=true`, so
 dependency lifecycle scripts stay disabled everywhere; the install-policy test keeps both in place. It
 does not authorize mobile setup. Run `npx buildproveship-hooks install` once per clone to install the git hooks.
 
-ESLint, Prettier and the tsconfig base come from the shared `@buildproveship/config` package
+ESLint, Prettier and the tsconfig base come from the shared `@pamirascent/code-governance` package
 (`.npmrc` points the `@buildproveship` scope at GitHub Packages; a local install needs a token with
 `read:packages`). This aggregate runs type-checking, lint, formatting, lint-rule regression checks,
 app-path check tests, and hierarchy-validation tests. Individual
