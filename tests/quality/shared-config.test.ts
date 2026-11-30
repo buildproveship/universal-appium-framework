@@ -1,7 +1,7 @@
 // Test classification: unit
 // Review status: Not Reviewed
 // Evidence: synthetic
-// Scope: Reads wdio.shared.conf.ts, package.json and the workflow folder to check the repo uses the shared dotenv loader and Allure reporter from @buildproveship/config and keeps no local copy of the code-quality caller or the Semgrep satisfies test; it does not run WebdriverIO.
+// Scope: Reads wdio.shared.conf.ts, package.json and the workflow folder to check the repo uses the shared dotenv loader and Allure reporter from @pamirascent/code-governance and keeps no local copy of the code-quality caller or the Semgrep satisfies test; it does not run WebdriverIO.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -10,10 +10,10 @@ import { test } from "node:test";
 const root = resolve(__dirname, "../..");
 const read = (file: string) => readFileSync(resolve(root, file), "utf8");
 
-test("the WDIO config loads .env and builds the Allure reporter through @buildproveship/config", () => {
+test("the WDIO config loads .env and builds the Allure reporter through @pamirascent/code-governance", () => {
   const source = read("wdio.shared.conf.ts");
-  assert.match(source, /from "@buildproveship\/config\/dotenv"/);
-  assert.match(source, /from "@buildproveship\/config\/allure"/);
+  assert.match(source, /from "@pamirascent\/code-governance\/dotenv"/);
+  assert.match(source, /from "@pamirascent\/code-governance\/allure"/);
   assert.doesNotMatch(source, /dotenv\/config/);
   assert.doesNotMatch(source, /outputDir/);
 });

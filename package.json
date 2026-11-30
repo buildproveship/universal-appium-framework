@@ -35,7 +35,7 @@
     "minimatch": "11.0.5"
   },
   "devDependencies": {
-    "@buildproveship/config": "^8.0.0",
+    "@pamirascent/code-governance": "^11.0.0",
     "@types/node": "22.19.11",
     "@wdio/allure-reporter": "10.1.0",
     "@wdio/appium-service": "10.1.1",
@@ -52,6 +52,6 @@
     "typescript": "5.9.3",
     "yaml": "2.9.1"
   },
-  "prettier": "@buildproveship/config/prettier",
+  "prettier": "@pamirascent/code-governance/prettier",
   "license": "Apache-2.0"
 }
