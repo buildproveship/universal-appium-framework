@@ -64,7 +64,7 @@ src/
 apps/                     # Local app binaries; gitignored
 .github/
   copilot-instructions.md
-  workflows/pr.yml        # Offline checks on every pull request
+  copilot-setup-steps.yml # Copilot agent setup (GitHub requires it)
 wdio.shared.conf.ts       # Shared runner, Cucumber, Appium service, reporters
 wdio.android.conf.ts      # Android capabilities
 wdio.ios.conf.ts          # iOS capabilities
@@ -78,7 +78,7 @@ The included smoke scenario checks that Appium can retrieve a non-empty native v
 
 ## Quality checks
 
-Run the same bounded checks before committing; `.github/workflows/pr.yml` runs them on every pull request:
+Run the same bounded checks before committing:
 
 ```sh
 npm run check:offline

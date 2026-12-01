@@ -25,6 +25,7 @@
     "test:quality": "node --import tsx --test tests/quality/*.test.ts",
     "check:guardrails": "buildproveship-guardrails",
     "check:offline": "npm run typecheck && npm run lint && npm run format:check && npm run check:guardrails && npm run test:quality && npm run test:setup && npm run test:smoke:offline",
+    "check": "npm run check:offline",
     "prepare": "buildproveship-hooks install"
   },
   "overrides": {
@@ -49,8 +50,7 @@
     "glob": "14.0.4",
     "prettier": "3.9.10",
     "tsx": "4.23.15",
-    "typescript": "5.9.3",
-    "yaml": "2.9.1"
+    "typescript": "5.9.3"
   },
   "prettier": "@pamirascent/code-governance/prettier",
   "license": "Apache-2.0"

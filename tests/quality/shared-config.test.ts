@@ -25,7 +25,7 @@ test("dotenv is not a direct dependency: the shared loader brings it", () => {
   assert.equal(pkg.devDependencies.dotenv, undefined);
 });
 
-test("there is no per-repo code-quality workflow caller: pr.yml runs the shared checks", () => {
+test("there is no per-repo code-quality workflow caller: the pre-push hook runs the checks", () => {
   assert.equal(
     existsSync(resolve(root, ".github/workflows/code-quality.yml")),
     false,

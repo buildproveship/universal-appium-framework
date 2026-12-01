@@ -17,7 +17,7 @@ or compatibility code without a named consumer; search npm, the SDK, the framewo
 helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixtures`, `@pamirascent/code-governance`,
 `@buildproveship/ui-web` or `@buildproveship/tokens`, never copy it; depend on published `^` versions only; never weaken
 a lint rule, test or guard to go green, and give every disable comment a reason; READMEs describe today's code.
-The check command is `npm run check:offline`; it runs `npm run check:guardrails`, which `pr.yml` enforces on every PR.
+The check command is `npm run check:offline`; it runs `npm run check:guardrails`.
 
 ## Defects we don't create
 
@@ -37,15 +37,13 @@ The full list is the shared guide in code-governance: <https://github.com/pamira
 
 ## Merging
 
-- Never merge with a red or missing `pr.yml`.
-- The owner's local `merge-guard.sh` is the merge gate; this repo's `pr.yml` (`checks` job) is also enforced by branch protection.
+- The owner's local `merge-guard.sh` is the merge gate. There is no PR CI (owner decision 1 Dec 2026); the husky pre-push `npm run check` is the gate.
 
 ## Local hooks and CI
 
 - Husky runs the shared hooks from `@pamirascent/code-governance` (`buildproveship-hooks`): pre-commit (lint-staged, gitleaks), commit-msg (Jira key) and pre-push (never `main`, rebased, type-check, affected tests). Never use `--no-verify` or `HUSKY=0`.
 - `.npmrc` sets `ignore-scripts=true`, so `prepare` does not run on `npm install`: run `npx buildproveship-hooks install` once per clone.
-- CI is one required check, `ci`, from the reusable workflow in `pamirascent/code-governance`; it runs `npm run check:offline`. Run the same command locally before you push.
-- This repo is public, so its workflows run on GitHub-hosted `ubuntu-24.04` (a public repo never uses the self-hosted runner).
+- There is no PR CI: pre-push runs `npm run check` (which runs `npm run check:offline`).
 
 ## Delivery rules
 
