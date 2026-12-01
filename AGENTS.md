@@ -41,9 +41,8 @@ The full list is the shared guide in code-governance: <https://github.com/pamira
 
 ## Local hooks and CI
 
-- Husky runs the shared hooks from `@pamirascent/code-governance` (`buildproveship-hooks`): pre-commit (lint-staged, gitleaks), commit-msg (Jira key) and pre-push (never `main`, rebased, type-check, affected tests). Never use `--no-verify` or `HUSKY=0`.
-- `.npmrc` sets `ignore-scripts=true`, so `prepare` does not run on `npm install`: run `npx buildproveship-hooks install` once per clone.
-- There is no PR CI: pre-push runs `npm run check` (which runs `npm run check:offline`).
+- Husky runs the shared hooks from `@pamirascent/code-governance` (`buildproveship-hooks`); see "Git hooks are the gate" below. `npm install` installs them through the `prepare` script.
+- `npm run check` is the gate (pre-push runs it). There is no pull-request CI (RRDPLAT-187).
 
 ## Delivery rules
 
@@ -51,3 +50,10 @@ The full list is the shared guide in code-governance: <https://github.com/pamira
 - Read only the ticket's **Agent brief** first ([template](https://noisegatemusicstudios.atlassian.net/wiki/spaces/RRDOCS/pages/26411190): Goal, Files, Done when, Blocked by/Reuses, Model); history and background are in the comments.
 - Before you create a ticket, a branch or a helper, search Jira and the Reuse first list, then extend or link what exists.
 - Fetch and rebase on `origin/main` before every push, open the pull request as a draft only while local checks run, then mark it ready for review in the same turn once they pass so CI starts (CI skips drafts), and run the checks locally before CI.
+
+## Git hooks are the gate (all agents)
+
+- There is no pull-request CI. The husky hooks are the gate: pre-commit runs lint-staged (cached Prettier and ESLint on the staged files) and gitleaks; pre-push runs `npm run check`.
+- Never bypass a hook: no `--no-verify`, no `git commit -n`, no `HUSKY=0`, no `core.hooksPath` override. Claude Code refuses these commands through `.claude/settings.json`; every other agent (Codex, Copilot, local models) follows the same rule. If a hook fails, fix the cause; if the hook itself looks wrong, stop and say so.
+- Merge your own PR only after pre-push `npm run check` passed on the branch head you are merging. Hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`).
+- Renovate runs once a month. Check its PR out on the Mac and run `npm run check` before merging; it never automerges.
