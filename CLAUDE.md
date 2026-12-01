@@ -12,3 +12,10 @@ its design rules for any screen or copy, and the file for the product you work o
 update that file in pamirascent/code-governance in the same piece of work as the Jira comment, and put a `Rules:` line
 in the commit (the shared `commit-msg` hook checks it). This applies to every agent: Claude, Codex and ChatGPT,
 Copilot, local models and the product's Bedrock agents.
+
+## Git hooks are the gate (all agents)
+
+- There is no pull-request CI. The husky hooks are the gate: pre-commit runs lint-staged (cached Prettier and ESLint on the staged files) and gitleaks; pre-push runs `npm run check`.
+- Never bypass a hook: no `--no-verify`, no `git commit -n`, no `HUSKY=0`, no `core.hooksPath` override. Claude Code refuses these commands through `.claude/settings.json`; every other agent (Codex, Copilot, local models) follows the same rule. If a hook fails, fix the cause; if the hook itself looks wrong, stop and say so.
+- Merge your own PR only after pre-push `npm run check` passed on the branch head you are merging. Hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`).
+- Renovate runs once a month. Check its PR out on the Mac and run `npm run check` before merging; it never automerges.

@@ -17,14 +17,15 @@
     "setup:check:android": "npm run setup:check && appium driver doctor uiautomator2",
     "setup:check:ios": "npm run setup:check && appium driver doctor xcuitest",
     "setup:check:app": "tsx scripts/check-app-path.ts",
-    "test:smoke:offline": "node --import tsx --test tests/smoke/*.test.ts",
-    "test:setup": "node --import tsx --test tests/setup/*.test.ts",
+    "test:smoke:offline": "node --import tsx --test --test-concurrency=4 tests/smoke/*.test.ts",
+    "test:setup": "node --import tsx --test --test-concurrency=4 tests/setup/*.test.ts",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:quality": "node --import tsx --test tests/quality/*.test.ts",
+    "test:quality": "node --import tsx --test --test-concurrency=4 tests/quality/*.test.ts",
     "check:guardrails": "buildproveship-guardrails",
     "check:offline": "npm run typecheck && npm run lint && npm run format:check && npm run check:guardrails && npm run test:quality && npm run test:setup && npm run test:smoke:offline",
+    "check": "npm run check:offline",
     "prepare": "buildproveship-hooks install"
   },
   "overrides": {
@@ -35,7 +36,7 @@
     "minimatch": "11.0.5"
   },
   "devDependencies": {
-    "@pamirascent/code-governance": "^11.0.0",
+    "@pamirascent/code-governance": "^14.2.0",
     "@types/node": "22.19.11",
     "@wdio/allure-reporter": "10.1.0",
     "@wdio/appium-service": "10.1.1",
@@ -49,8 +50,7 @@
     "glob": "14.0.4",
     "prettier": "3.9.10",
     "tsx": "4.23.15",
-    "typescript": "5.9.3",
-    "yaml": "2.9.1"
+    "typescript": "5.9.3"
   },
   "prettier": "@pamirascent/code-governance/prettier",
   "license": "Apache-2.0"

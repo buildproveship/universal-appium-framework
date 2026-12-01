@@ -2,6 +2,10 @@
 
 Owner decisions that change how this repository is built, checked or released. Newest first.
 
+## 1 December 2026: hooks are the gate (RRDPLAT-187)
+
+The owner ruled no PR CI; `pr.yml` was deleted and the husky pre-push `npm run check` is the gate. Older entries below describe the removed workflow and are kept as history.
+
 ## 28 November 2026: Appium and driver bumps are device-only
 
 - **Decided by:** the owner's code-review handover (RRDSCRUM-374), recorded here when its device-only condition was documented.
