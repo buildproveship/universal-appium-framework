@@ -1,0 +1,11 @@
+verifyDepsBeforeRun: false
+
+overrides:
+  body-parser: "2.4.0"
+  sharp: "0.35.5"
+  shell-quote: "1.12.0"
+  glob: "14.0.4"
+  minimatch: "11.0.5"
+
+minimumReleaseAgeExclude:
+  - "@pamirascent/code-governance@14.19.0"

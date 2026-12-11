@@ -6,16 +6,16 @@
   "engines": {
     "node": ">=22.19.0"
   },
-  "packageManager": "npm@11.4.2",
+  "packageManager": "pnpm@12.28.0",
   "scripts": {
     "test:android": "wdio run ./wdio.android.conf.ts",
     "test:ios": "wdio run ./wdio.ios.conf.ts",
     "appium:drivers:android": "appium driver install uiautomator2",
     "appium:drivers:ios": "appium driver install xcuitest",
     "typecheck": "tsc --noEmit",
-    "setup:check": "npm ls --all",
-    "setup:check:android": "npm run setup:check && appium driver doctor uiautomator2",
-    "setup:check:ios": "npm run setup:check && appium driver doctor xcuitest",
+    "setup:check": "pnpm list --depth=Infinity",
+    "setup:check:android": "pnpm run setup:check && appium driver doctor uiautomator2",
+    "setup:check:ios": "pnpm run setup:check && appium driver doctor xcuitest",
     "setup:check:app": "tsx scripts/check-app-path.ts",
     "test:smoke:offline": "node --import tsx --test --test-concurrency=4 tests/smoke/*.test.ts",
     "test:setup": "node --import tsx --test --test-concurrency=4 tests/setup/*.test.ts",
@@ -24,19 +24,12 @@
     "format:check": "prettier --check .",
     "test:quality": "node --import tsx --test --test-concurrency=4 tests/quality/*.test.ts",
     "check:guardrails": "buildproveship-guardrails",
-    "check:offline": "npm run typecheck && npm run lint && npm run format:check && npm run check:guardrails && npm run test:quality && npm run test:setup && npm run test:smoke:offline",
-    "check": "npm run check:offline",
+    "check:offline": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run check:guardrails && pnpm run test:quality && pnpm run test:setup && pnpm run test:smoke:offline",
+    "check": "pnpm run check:offline",
     "prepare": "buildproveship-hooks install"
   },
-  "overrides": {
-    "body-parser": "2.4.0",
-    "sharp": "0.35.5",
-    "shell-quote": "1.12.0",
-    "glob": "14.0.4",
-    "minimatch": "11.0.5"
-  },
   "devDependencies": {
-    "@pamirascent/code-governance": "^14.5.1",
+    "@pamirascent/code-governance": "^14.19.0",
     "@types/node": "22.19.11",
     "@wdio/allure-reporter": "10.1.0",
     "@wdio/appium-service": "10.1.1",
