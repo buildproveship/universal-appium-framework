@@ -6,3 +6,4 @@ allure-results/
 allure-report/
 *.log
 .DS_Store
+.cache/
