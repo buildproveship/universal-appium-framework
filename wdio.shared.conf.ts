@@ -37,6 +37,7 @@ export function mobileConfig(platform: Platform): WebdriverIO.Config {
         "appium:deviceName": device,
         "appium:udid": device,
         "appium:app": app,
+        ...(android ? { "appium:autoGrantPermissions": true } : {}),
         "appium:fullReset": true,
         "appium:newCommandTimeout": 120,
       },

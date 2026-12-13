@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -201,11 +202,17 @@ test("portal checks access on each operation and binds retries to approved input
 test("bundle digest orders UTF-8 names independently of the host locale", (t) => {
   const { engine } = fixture(t);
   const names = ["\uE000", "\u{10000}"];
-  const hash = createHash("sha256");
+  const hash = createHash("sha256").update("directory\0");
   for (const name of names) {
     const path = join(engine.root, name);
     writeFileSync(path, name);
-    hash.update(JSON.stringify([name, false, digest(path)]));
+    hash.update(
+      JSON.stringify([
+        name,
+        false,
+        createHash("sha256").update("file\0").update(name).digest("hex"),
+      ]),
+    );
   }
   assert.equal(digest(engine.root), hash.digest("hex"));
 });
@@ -224,4 +231,43 @@ test("detached launch handles missing executable and pre-existing cancellation",
   } finally {
     process.env.PATH = previous;
   }
+});
+
+test("empty files and directories have distinct identities in simulator builds", (t) => {
+  const { engine } = fixture(t);
+  const entry = join(engine.root, "empty");
+  writeFileSync(entry, "");
+  const file = digest(entry);
+  const bundle = digest(engine.root);
+  rmSync(entry);
+  mkdirSync(entry);
+  assert.notEqual(file, digest(entry));
+  assert.notEqual(bundle, digest(engine.root));
+});
+
+test("portal bounds active entries and expires completed results and retry keys together", async (t) => {
+  const { p, engine, signal } = fixture(t);
+  const report = await run(p, signal, engine);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const client = portal(
+    "one",
+    (subject) => ({ subject, project: "one", expiresAt: Date.now() + 60000 }),
+    () => true,
+    () => Promise.resolve(report),
+  );
+  const access = { version: 1, credential: "owner" };
+  const submit = (key: string) =>
+    client.submit(access, key, p, {
+      caseRevision: "1",
+      recipeRevision: "1",
+      dataRevision: "1",
+    });
+  const first = submit("first");
+  for (let i = 1; i < 256; i++) submit(String(i));
+  assert.throws(() => submit("overflow"), /capacity/);
+  assert.equal(submit("first"), first);
+  await client.inspect(access, first);
+  t.mock.timers.tick(3600000);
+  assert.throws(() => client.inspect(access, first), /denied/);
+  assert.notEqual(submit("first"), first);
 });

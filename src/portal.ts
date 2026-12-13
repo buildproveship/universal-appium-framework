@@ -38,7 +38,9 @@ export function portal(
     const identity = verify(access.credential);
     if (
       !project ||
+      typeof identity.subject !== "string" ||
       !identity.subject ||
+      identity.subject.length > 256 ||
       identity.project !== project ||
       !Number.isFinite(identity.expiresAt) ||
       identity.expiresAt <= Date.now()
@@ -65,8 +67,12 @@ export function portal(
         binding.dataRevision,
       ];
       if (
+        typeof key !== "string" ||
         !key ||
-        versions.some((v) => typeof v !== "string" || !v.trim()) ||
+        key.length > 256 ||
+        versions.some(
+          (v) => typeof v !== "string" || v.length > 256 || !v.trim(),
+        ) ||
         !Object.is(approve(identity, profile, binding), true)
       )
         throw new Error("Current joint approval required");
@@ -85,10 +91,12 @@ export function portal(
           throw new Error("Retry inputs changed");
         return prior.reference;
       }
+      if (entries.size >= 256)
+        throw new Error("Portal capacity reached. Retry later.");
       const stop = new AbortController();
       const reference = randomUUID();
       const result = execute(profile, stop.signal);
-      void result.catch(() => undefined);
+
       entries.set(reference, {
         owner: identity.subject,
         reference,
@@ -97,6 +105,16 @@ export function portal(
         result,
       });
       retries.set(retry, reference);
+      function expire() {
+        setTimeout(
+          () => {
+            entries.delete(reference);
+            retries.delete(retry);
+          },
+          60 * 60 * 1000,
+        ).unref();
+      }
+      void result.then(expire, expire);
       return reference;
     },
     inspect(access: Access, reference: string) {

@@ -43,17 +43,30 @@ export function validateProfile(p: Profile) {
 }
 
 export function digest(path: string): string {
+  return hashEntry(path, false);
+}
+
+function hashEntry(path: string, nested: boolean): string {
   const info = lstatSync(path);
   const hash = createHash("sha256");
-  if (info.isFile()) return hash.update(readFileSync(path)).digest("hex");
+  if (info.isFile()) {
+    // Top-level APKs retain standard sha256sum compatibility.
+    if (nested) hash.update("file\0");
+    return hash.update(readFileSync(path)).digest("hex");
+  }
   if (!info.isDirectory())
     throw new Error("Build must contain only regular files and directories");
+  hash.update("directory\0");
   for (const name of readdirSync(path).sort((a, b) =>
     Buffer.compare(Buffer.from(a), Buffer.from(b)),
   )) {
     const child = join(path, name);
     hash.update(
-      JSON.stringify([name, lstatSync(child).isDirectory(), digest(child)]),
+      JSON.stringify([
+        name,
+        lstatSync(child).isDirectory(),
+        hashEntry(child, true),
+      ]),
     );
   }
   return hash.digest("hex");

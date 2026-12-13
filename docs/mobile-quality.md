@@ -25,8 +25,7 @@ Record the actual installed driver version for every execution environment.
 | iOS runner          | `wdio.ios.conf.ts` selects XCUITest; README requires macOS and Xcode                                                                 | Approved simulator-compatible app and available simulator, actual Xcode/driver/OS versions and recorded execution; physical-device signing/provisioning and selection are not demonstrated by the generic configuration |
 | Linux hosted runner | The checked-in quality workflow uses `ubuntu-latest` for static checks                                                               | No mobile job or approved device access is configured there; Linux Docker is not evidence of iOS simulator support                                                                                                      |
 
-The generic device names and `./apps/your-app.*` paths are examples, not discovered
-devices or usable builds. Configuration reads `.env` through the shared WDIO
+Supply an approved device ID, local build name and digest. Configuration reads `.env` through the shared WDIO
 configuration; the setup check does not load it, validate capabilities or gate WDIO.
 Android configuration sets `autoGrantPermissions: true`, so permitted actions must
 cover that behavior before execution. No approved target/build, device profile,
@@ -47,10 +46,10 @@ optional adapter contract.
 With locked dependencies already installed, the existing offline commands are:
 
 ```sh
-npm run typecheck
-npm run lint
-npm run format:check
-npm run test:setup
+pnpm run typecheck
+pnpm run lint
+pnpm run format:check
+pnpm run test:setup
 ```
 
 These are reproducible checks, not results from this documentation change.
