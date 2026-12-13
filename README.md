@@ -4,7 +4,7 @@ Run the repository's single account-free `@smoke` journey with WebdriverIO, Cucu
 
 ## Setup
 
-Use Node 22.19+ and the pinned pnpm version via Corepack. From the repository root:
+Use Node 22.22.1 or newer in the 22 series, or Node 24+, and the pinned pnpm version via Corepack. From the repository root:
 
 ```sh
 corepack enable
@@ -17,7 +17,7 @@ PR and main CI run the offline gate. It checks types, lint, formatting, governan
 
 ## Run an approved build
 
-Use a dedicated OS user and disposable non-production device. **Full reset can uninstall the app and erase its data.** Only use an app and profile you own. Place a regular APK or symlink-free simulator bundle under `apps/`. Copy `.env.example` to `.env`. Set the filename, approved SHA-256 and exact adb serial or simulator UDID. Compare `pnpm run build:id apps/your-app.apk` (or the bundle path) against your trusted build manifest. For bundles the digest recursively hashes sorted JSON tuples of name, directory flag and child digest.
+Use a dedicated OS user and disposable non-production device. **Full reset can uninstall the app and erase its data.** Only use an app and profile you own. Place a regular APK or symlink-free simulator bundle under `apps/`. Copy `.env.example` to `.env`. Set the filename, approved SHA-256 and exact adb serial or simulator UDID. Compare `pnpm run build:id apps/your-app.apk` (or the bundle path) against your trusted build manifest. For bundles the digest recursively hashes UTF-8 filename-ordered JSON tuples of name, directory flag and child digest.
 
 | Target              | Install once                      | Check with device booted       | Execute                 |
 | ------------------- | --------------------------------- | ------------------------------ | ----------------------- |

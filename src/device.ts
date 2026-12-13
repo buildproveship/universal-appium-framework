@@ -74,6 +74,7 @@ export function launch(
       }, 10000);
     }
     signal.addEventListener("abort", cancel, { once: true });
+    if (signal.aborted) cancel();
     child.once("error", reject);
     child.once("close", (code) => {
       clearTimeout(timer);

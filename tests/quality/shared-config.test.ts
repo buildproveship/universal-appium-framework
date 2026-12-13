@@ -87,3 +87,18 @@ test("Cloud CI, shared hooks and public governance registry stay wired", () => {
   assert.match(ci, /name: ci \/ ci/);
   assert.match(ci, /pnpm run check:offline/);
 });
+
+test("required CI classifies changes before checkout and starts when ready", () => {
+  const workflow = read(".github/workflows/pr.yml");
+  assert.match(workflow, /ready_for_review/);
+  assert.match(workflow, /!github.event.pull_request.draft/);
+  assert.match(workflow, /gh api --paginate --slurp[\s\S]*actions\/checkout/);
+  assert.equal(
+    workflow.match(/steps.changes.outputs.docs != 'true'/g)?.length,
+    6,
+  );
+  const manifest = JSON.parse(read("package.json")) as {
+    engines: { node: string };
+  };
+  assert.equal(manifest.engines.node, "^22.22.1 || >=24.0.0");
+});

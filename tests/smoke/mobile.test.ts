@@ -3,7 +3,7 @@
 // Evidence: synthetic
 // Scope: Exercises the local runner, private reports and portal with device and approval doubles.
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdtempSync,
@@ -18,7 +18,7 @@ import { digest, validateProfile, type Profile } from "../../src/profile.js";
 import { expected, validateJourney } from "../../src/journey.js";
 import { run } from "../../src/run.js";
 import { portal } from "../../src/portal.js";
-import { ToolBlocker } from "../../src/device.js";
+import { launch, ToolBlocker } from "../../src/device.js";
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "mobile-"));
@@ -196,4 +196,32 @@ test("portal checks access on each operation and binds retries to approved input
   });
   client.cancel(access, id);
   assert.equal((await client.inspect(access, id)).outcome, "cancelled");
+});
+
+test("bundle digest orders UTF-8 names independently of the host locale", (t) => {
+  const { engine } = fixture(t);
+  const names = ["\uE000", "\u{10000}"];
+  const hash = createHash("sha256");
+  for (const name of names) {
+    const path = join(engine.root, name);
+    writeFileSync(path, name);
+    hash.update(JSON.stringify([name, false, digest(path)]));
+  }
+  assert.equal(digest(engine.root), hash.digest("hex"));
+});
+
+test("detached launch handles missing executable and pre-existing cancellation", async (t) => {
+  const { p, engine, signal, controller } = fixture(t);
+  const previous = process.env.PATH;
+  try {
+    process.env.PATH = engine.root;
+    await assert.rejects(launch(p, engine.root, signal), { code: "ENOENT" });
+    writeFileSync(join(engine.root, "wdio"), "#!/bin/sh\nexec /bin/sleep 3\n", {
+      mode: 0o700,
+    });
+    controller.abort();
+    assert.equal(await launch(p, engine.root, signal), null);
+  } finally {
+    process.env.PATH = previous;
+  }
 });

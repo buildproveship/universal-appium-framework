@@ -48,7 +48,9 @@ export function digest(path: string): string {
   if (info.isFile()) return hash.update(readFileSync(path)).digest("hex");
   if (!info.isDirectory())
     throw new Error("Build must contain only regular files and directories");
-  for (const name of readdirSync(path).sort()) {
+  for (const name of readdirSync(path).sort((a, b) =>
+    Buffer.compare(Buffer.from(a), Buffer.from(b)),
+  )) {
     const child = join(path, name);
     hash.update(
       JSON.stringify([name, lstatSync(child).isDirectory(), digest(child)]),
