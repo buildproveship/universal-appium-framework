@@ -7,13 +7,12 @@ trace are in [docs/history](history/rrdmobile-6-mobile-quality.md).
 
 ## Setup boundary and supported platforms
 
-Use the existing [setup guide](../README.md#getting-started) for the runner and
+Use the existing [setup guide](../README.md#setup) for the runner and
 [mobile setup check](mobile-setup-check.md) for the RRDMOBILE-9 diagnostics
-(`npm ls --all`, `engine-strict`, `appium driver doctor`, app-path check). Do not treat either guide as
+(`pnpm list --depth=0`, `engine-strict`, `appium driver doctor`, app-path check). Do not treat either guide as
 an executed run record.
 
-Tool versions are pinned in `package.json` (the single source; do not copy them here). The Node engine is `>=22.19.0`; the README requires
-npm 10 or newer. `tsconfig.json` enables strict checking of runner configuration,
+Tool versions are pinned in `package.json` (the single source; do not copy them here). Use the Node engine range and pnpm version in that manifest. `tsconfig.json` enables strict checking of runner configuration,
 steps, source, scripts and tests. The repository name is not an Appium 2 contract.
 Driver versions are not pinned in the manifest or lockfile: the existing driver
 installation scripts select UiAutomator2 or XCUITest without a version suffix.
@@ -26,8 +25,7 @@ Record the actual installed driver version for every execution environment.
 | iOS runner          | `wdio.ios.conf.ts` selects XCUITest; README requires macOS and Xcode                                                                 | Approved simulator-compatible app and available simulator, actual Xcode/driver/OS versions and recorded execution; physical-device signing/provisioning and selection are not demonstrated by the generic configuration |
 | Linux hosted runner | The checked-in quality workflow uses `ubuntu-latest` for static checks                                                               | No mobile job or approved device access is configured there; Linux Docker is not evidence of iOS simulator support                                                                                                      |
 
-The generic device names and `./apps/your-app.*` paths are examples, not discovered
-devices or usable builds. Configuration reads `.env` through the shared WDIO
+Supply an approved device ID, local build name and digest. Configuration reads `.env` through the shared WDIO
 configuration; the setup check does not load it, validate capabilities or gate WDIO.
 Android configuration sets `autoGrantPermissions: true`, so permitted actions must
 cover that behavior before execution. No approved target/build, device profile,
@@ -48,10 +46,10 @@ optional adapter contract.
 With locked dependencies already installed, the existing offline commands are:
 
 ```sh
-npm run typecheck
-npm run lint
-npm run format:check
-npm run test:setup
+pnpm run typecheck
+pnpm run lint
+pnpm run format:check
+pnpm run test:setup
 ```
 
 These are reproducible checks, not results from this documentation change.
@@ -72,7 +70,7 @@ device acceptance. `appium driver doctor` output is local tooling evidence, not 
 
 | Observation                                               | Safe next action and owner boundary                                                                                                                                                                                                                                                                                      |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Offline input, metadata or app-path failure               | Use the `npm ls --all`, `appium driver doctor` or app-path check output; correct explicit owned local inputs or have the repository/setup owner reconcile locked dependencies under separate approval. Do not bypass containment or substitute a successful fixture for the intended build.                              |
+| Offline input, metadata or app-path failure               | Use the `pnpm list --depth=0`, `appium driver doctor` or app-path check output; correct explicit owned local inputs or have the repository/setup owner reconcile locked dependencies under separate approval. Do not bypass containment or substitute a successful fixture for the intended build.                       |
 | Missing Android SDK/JDK/driver or unavailable device      | Report the exact missing prerequisite and platform/profile as blocked. Ask the platform/target owner to prepare approved access; do not buy a provider, install tooling or contact another device automatically.                                                                                                         |
 | iOS requested on Linux/Windows or without Xcode/simulator | Report the unsupported host or missing toolchain precisely. Require a separately approved macOS/Xcode environment and suitable app; do not count an injected macOS probe or Linux Docker as iOS proof.                                                                                                                   |
 | Appium/session launch failure                             | Preserve safe error evidence and the exact build/profile/toolchain context. Shared WDIO configuration uses the Appium service to start/stop its server, but this is not cleanup proof for every failure. Verify only the owned session/resource with the approved owner before retrying; never kill unrelated processes. |

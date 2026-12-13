@@ -1,4 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["features/step-definitions/**/*.ts", ".claude/hooks/*.js"]
+  "entry": [
+    "features/step-definitions/**/*.ts",
+    "src/portal.ts",
+    "wdio.{android,ios}.conf.ts"
+  ]
 }

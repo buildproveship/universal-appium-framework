@@ -1,35 +1,69 @@
+import { readRun } from "./src/manifest.js";
+import { privateReporter } from "./src/reporter.js";
 import { allureReporter } from "@pamirascent/code-governance/allure";
 import { loadEnv } from "@pamirascent/code-governance/dotenv";
+import { join } from "node:path";
+import { writeFileSync } from "node:fs";
+import type { Platform } from "./src/journey.js";
 
-loadEnv();
-
-type SharedConfig = Omit<WebdriverIO.Config, "capabilities">;
-
-// Capabilities that every platform config uses; platform files add their own.
-export const sharedCapabilities = {
-  "appium:newCommandTimeout": 120,
-} satisfies WebdriverIO.Capabilities;
-
-export const sharedConfig: SharedConfig = {
-  runner: "local",
-  specs: ["./features/**/*.feature"],
-  maxInstances: 1,
-  logLevel: "info",
-  framework: "cucumber",
-  reporters: ["spec", allureReporter()],
-  services: [
-    [
-      "appium",
+export function mobileConfig(platform: Platform): WebdriverIO.Config {
+  const dir = process.env.BPS_RUN_DIR;
+  if (!dir || process.env.BPS_PLATFORM !== platform)
+    throw new Error("Use the validated test script");
+  const { device, app, port, path } = readRun(platform, dir);
+  const android = platform === "android";
+  return {
+    runner: "local",
+    hostname: "127.0.0.1",
+    port,
+    path,
+    specs: [join(dir, "app-launch.feature")],
+    maxInstances: 1,
+    logLevel: "silent",
+    framework: "cucumber",
+    reporters: ["spec", allureReporter(privateReporter(dir))],
+    services: [
+      [
+        "appium",
+        {
+          command: "appium",
+          args: { address: "127.0.0.1", port, basePath: path },
+        },
+      ],
+    ],
+    capabilities: [
       {
-        command: "appium",
+        platformName: android ? "Android" : "iOS",
+        "appium:automationName": android ? "UiAutomator2" : "XCUITest",
+        "appium:deviceName": device,
+        "appium:udid": device,
+        "appium:app": app,
+        ...(android ? { "appium:autoGrantPermissions": true } : {}),
+        "appium:fullReset": true,
+        "appium:newCommandTimeout": 120,
       },
     ],
-  ],
-  waitforTimeout: 10_000,
-  connectionRetryTimeout: 120_000,
-  connectionRetryCount: 1,
-  cucumberOpts: {
-    require: ["./features/step-definitions/**/*.ts"],
-    timeout: 60_000,
-  },
-};
+    waitforTimeout: 10000,
+    connectionRetryTimeout: 120000,
+    connectionRetryCount: 0,
+    cucumberOpts: {
+      require: ["./features/step-definitions/app-launch.steps.ts"],
+      tags: "@smoke",
+      timeout: 60000,
+    },
+    before() {
+      writeFileSync(join(dir, "connected"), "1");
+      browser.on("result", ({ command, result }) => {
+        if (
+          command === "deleteSession" &&
+          typeof result === "object" &&
+          result !== null &&
+          !("error" in result)
+        )
+          writeFileSync(join(dir, "closed"), "1");
+      });
+    },
+  };
+}
+
+export { loadEnv };

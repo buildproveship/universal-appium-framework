@@ -4,16 +4,17 @@
   "private": true,
   "description": "Reusable native mobile E2E testing template with WebdriverIO, Cucumber, TypeScript, and Appium",
   "engines": {
-    "node": ">=22.19.0"
+    "node": "^22.22.1 || >=24.0.0"
   },
   "packageManager": "pnpm@12.28.0",
   "scripts": {
-    "test:android": "wdio run ./wdio.android.conf.ts",
-    "test:ios": "wdio run ./wdio.ios.conf.ts",
+    "build:id": "tsx scripts/build-id.ts",
+    "test:android": "tsx scripts/run.ts android",
+    "test:ios": "tsx scripts/run.ts ios",
     "appium:drivers:android": "appium driver install uiautomator2",
     "appium:drivers:ios": "appium driver install xcuitest",
     "typecheck": "tsc --noEmit",
-    "setup:check": "pnpm list --depth=Infinity",
+    "setup:check": "pnpm list --depth=0 && tsx scripts/readiness.mts",
     "setup:check:android": "pnpm run setup:check && appium driver doctor uiautomator2",
     "setup:check:ios": "pnpm run setup:check && appium driver doctor xcuitest",
     "setup:check:app": "tsx scripts/check-app-path.ts",
@@ -24,12 +25,14 @@
     "format:check": "prettier --check .",
     "test:quality": "node --import tsx --test --test-concurrency=4 tests/quality/*.test.ts",
     "check:guardrails": "buildproveship-guardrails",
-    "check:offline": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run check:guardrails && pnpm run test:quality && pnpm run test:setup && pnpm run test:smoke:offline",
+    "check:offline": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run check:guardrails && pnpm run test:quality && pnpm run test:setup && pnpm run test:smoke:offline && pnpm run setup:check",
     "check": "pnpm run check:offline",
     "prepare": "buildproveship-hooks install"
   },
   "devDependencies": {
-    "@pamirascent/code-governance": "^14.19.0",
+    "@cucumber/gherkin": "42.0.1",
+    "@cucumber/messages": "34.2.1",
+    "@pamirascent/code-governance": "^14.31.0",
     "@types/node": "22.19.11",
     "@wdio/allure-reporter": "10.1.0",
     "@wdio/appium-service": "10.1.1",
@@ -46,5 +49,9 @@
     "typescript": "5.9.3"
   },
   "prettier": "@pamirascent/code-governance/prettier",
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "buildproveship-hooks": {
+    "push-policy": "hosted-merge-gate",
+    "hosted-status-check": "ci / ci"
+  }
 }
