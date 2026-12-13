@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { loadEnv } from "../wdio.shared.conf.js";
+import { readRunInputs } from "../src/env.js";
 import { run } from "../src/run.js";
 import type { Profile } from "../src/profile.js";
 loadEnv();
@@ -10,26 +11,16 @@ for (const event of ["SIGINT", "SIGTERM"] as const)
   });
 const platform = parseArgs({ allowPositionals: true })
   .positionals[0] as Profile["platform"];
-const prefix = platform.toUpperCase();
-void run(
-  {
-    platform,
-    device: process.env[prefix + "_DEVICE_ID"] ?? "",
-    app: process.env[prefix + "_BUILD"] ?? "",
-    sha256: process.env[prefix + "_SHA256"] ?? "",
-    environment: process.env.BPS_ENV as Profile["environment"],
-  },
-  controller.signal,
-)
+void run(readRunInputs(platform), controller.signal)
   .then((report) => {
-    console.log(JSON.stringify(report, null, 2));
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     if (report.outcome !== "passed") process.exitCode = 1;
   })
   .catch((error: unknown) => {
-    console.error(
+    const message =
       error instanceof Error && !("code" in error)
         ? error.message
-        : "Check local build and run directory permissions",
-    );
+        : "Check local build and run directory permissions";
+    process.stderr.write(`${message}\n`);
     process.exitCode = 1;
   });

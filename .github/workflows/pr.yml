@@ -13,7 +13,7 @@ permissions:
 jobs:
   ci:
     name: ci / ci
-    if: ${{ !github.event.pull_request.draft }}
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -35,6 +35,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.changes.outputs.docs != 'true'
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.changes.outputs.docs != 'true'
@@ -53,5 +54,13 @@ jobs:
             pnpm-store-${{ runner.os }}-${{ runner.arch }}-
       - run: pnpm install --frozen-lockfile --ignore-scripts
         if: steps.changes.outputs.docs != 'true'
+      - name: Check architecture against the PR base
+        if: steps.changes.outputs.docs != 'true' && github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git cat-file -e "$BASE_SHA^{commit}"
+          node_modules/.bin/bps-arch-guard --base "$BASE_SHA"
       - run: pnpm run check:offline
         if: steps.changes.outputs.docs != 'true'

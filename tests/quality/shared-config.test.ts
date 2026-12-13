@@ -85,7 +85,26 @@ test("Cloud CI, shared hooks and public governance registry stay wired", () => {
   const ci = read(".github/workflows/pr.yml");
   assert.match(ci, /pull_request:/);
   assert.match(ci, /name: ci \/ ci/);
+  assert.match(ci, /bps-arch-guard --base/);
   assert.match(ci, /pnpm run check:offline/);
+  assert.equal(
+    existsSync(resolve(root, "tests/quality/async-lint.test.ts")),
+    false,
+  );
+  const pkg = JSON.parse(read("package.json")) as {
+    scripts: Record<string, string>;
+    devDependencies: Record<string, string>;
+    "buildproveship-hooks"?: { "pre-commit"?: string[] };
+  };
+  assert.equal(pkg.scripts["check:arch"], "bps-arch-guard");
+  assert.match(
+    pkg.devDependencies["@pamirascent/code-governance"] ?? "",
+    /\^14\.32\.0/,
+  );
+  assert.match(
+    (pkg["buildproveship-hooks"]?.["pre-commit"] ?? []).join(" "),
+    /arch-cli\.js --staged/,
+  );
 });
 
 test("required CI classifies changes before checkout and starts when ready", () => {
@@ -95,7 +114,7 @@ test("required CI classifies changes before checkout and starts when ready", () 
   assert.match(workflow, /gh api --paginate --slurp[\s\S]*actions\/checkout/);
   assert.equal(
     workflow.match(/steps.changes.outputs.docs != 'true'/g)?.length,
-    6,
+    7,
   );
   const manifest = JSON.parse(read("package.json")) as {
     engines: { node: string };

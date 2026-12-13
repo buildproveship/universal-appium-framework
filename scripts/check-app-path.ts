@@ -18,8 +18,8 @@ if (require.main === module) {
   });
   void checkAppPath(positionals[0] ?? "").then((problem) => {
     if (problem) {
-      console.error(problem);
-      process.exit(1);
+      process.stderr.write(`${problem}\n`);
+      process.exitCode = 1;
     }
   });
 }
