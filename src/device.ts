@@ -1,5 +1,6 @@
 import { spawn, execFile } from "node:child_process";
 
+import { buildChildEnv } from "./env.js";
 import type { Profile } from "./profile.js";
 
 import { promisify } from "node:util";
@@ -46,14 +47,7 @@ export function launch(
     const child = spawn("wdio", ["run", "./wdio." + p.platform + ".conf.ts"], {
       detached: true,
       stdio: "ignore",
-      env: {
-        ...process.env,
-        TMPDIR: dir,
-        TMP: dir,
-        TEMP: dir,
-        BPS_RUN_DIR: dir,
-        BPS_PLATFORM: p.platform,
-      },
+      env: buildChildEnv(dir, p.platform),
     });
     function stop(force = false) {
       if (!child.pid) return;

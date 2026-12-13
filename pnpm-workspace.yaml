@@ -9,6 +9,7 @@ overrides:
 
 minimumReleaseAgeExclude:
   - "@pamirascent/code-governance@14.31.0"
+  - "@pamirascent/code-governance@14.32.0"
 
 allowBuilds:
   appium: false

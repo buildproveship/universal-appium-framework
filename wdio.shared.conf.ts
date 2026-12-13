@@ -1,3 +1,4 @@
+import { readPlatform, readRunDir } from "./src/env.js";
 import { readRun } from "./src/manifest.js";
 import { privateReporter } from "./src/reporter.js";
 import { allureReporter } from "@pamirascent/code-governance/allure";
@@ -7,8 +8,8 @@ import { writeFileSync } from "node:fs";
 import type { Platform } from "./src/journey.js";
 
 export function mobileConfig(platform: Platform): WebdriverIO.Config {
-  const dir = process.env.BPS_RUN_DIR;
-  if (!dir || process.env.BPS_PLATFORM !== platform)
+  const dir = readRunDir();
+  if (!dir || readPlatform() !== platform)
     throw new Error("Use the validated test script");
   const { device, app, port, path } = readRun(platform, dir);
   const android = platform === "android";
