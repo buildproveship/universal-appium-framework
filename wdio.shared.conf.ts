@@ -1,3 +1,5 @@
+import { readRun } from "./src/manifest.js";
+import { privateReporter } from "./src/reporter.js";
 import { allureReporter } from "@pamirascent/code-governance/allure";
 import { loadEnv } from "@pamirascent/code-governance/dotenv";
 import { join } from "node:path";
@@ -5,17 +7,16 @@ import { writeFileSync } from "node:fs";
 import type { Platform } from "./src/journey.js";
 
 export function mobileConfig(platform: Platform): WebdriverIO.Config {
-  const {
-    BPS_RUN_DIR: dir,
-    BPS_DEVICE: device,
-    BPS_APP: app,
-    BPS_PLATFORM: target,
-  } = process.env;
-  if (!dir || !app || !device || target !== platform)
+  const dir = process.env.BPS_RUN_DIR;
+  if (!dir || process.env.BPS_PLATFORM !== platform)
     throw new Error("Use the validated test script");
+  const { device, app, port, path } = readRun(platform, dir);
   const android = platform === "android";
   return {
     runner: "local",
+    hostname: "127.0.0.1",
+    port,
+    path,
     specs: [join(dir, "app-launch.feature")],
     maxInstances: 1,
     logLevel: "silent",
@@ -26,7 +27,7 @@ export function mobileConfig(platform: Platform): WebdriverIO.Config {
         "appium",
         {
           command: "appium",
-          args: { address: "127.0.0.1" },
+          args: { address: "127.0.0.1", port, basePath: path },
         },
       ],
     ],
@@ -66,4 +67,3 @@ export function mobileConfig(platform: Platform): WebdriverIO.Config {
 }
 
 export { loadEnv };
-import { privateReporter } from "./src/reporter.js";

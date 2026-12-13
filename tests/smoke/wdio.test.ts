@@ -3,11 +3,13 @@
 // Evidence: synthetic
 // Scope: Real WDIO and Cucumber run against a loopback Appium protocol double without any device.
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { randomUUID } from "node:crypto";
+import { digest, type Profile } from "../../src/profile.js";
+import { run } from "../../src/run.js";
+import { launch } from "../../src/device.js";
+
 import {
-  copyFileSync,
-  existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -26,14 +28,15 @@ if (process.argv.includes("--version") || process.argv.includes("-v")) {
 const http=require("node:http");
 const fs=require("node:fs");
 const path=require("node:path");
+const base="/run/"+path.basename(path.dirname(process.env.BPS_RUN_DIR));
 const port=Number(process.argv[process.argv.indexOf("--port")+1]);
 http.createServer(async (request,response)=>{
  let body="";
  for await (const data of request) body+=data;
  let value=null;
- if(request.method==="POST" && request.url==="/session"){
+ if(request.method==="POST" && request.url===base+"/session"){
   const capabilities=JSON.parse(body).capabilities.alwaysMatch;
-  fs.writeFileSync(path.join(process.env.BPS_RUN_DIR,"requested"),JSON.stringify(capabilities));
+  fs.writeFileSync(path.join(process.env.HOME,"requested"),JSON.stringify(capabilities));
   value={sessionId:"synthetic",capabilities};
  }else if(request.url.endsWith("/source")){
   value="<hierarchy/>";
@@ -46,38 +49,51 @@ http.createServer(async (request,response)=>{
 }).listen(port,"127.0.0.1",()=>console.log("Appium REST http interface listener started"));
 `;
 
-for (const platform of ["android", "ios"]) {
+for (const platform of ["android", "ios"] as const) {
   test("WDIO session lifecycle and permissions on " + platform, async (t) => {
     const dir = mkdtempSync(join(tmpdir(), "wdio-"));
     t.after(() => {
       rmSync(dir, { recursive: true, force: true });
     });
     writeFileSync(join(dir, "appium"), endpoint, { mode: 0o700 });
-    copyFileSync(
-      "features/app-launch.feature",
-      join(dir, "app-launch.feature"),
-    );
     const android = platform === "android";
-    await promisify(execFile)(
-      process.execPath,
-      [
-        "node_modules/@wdio/cli/bin/wdio.js",
-        "run",
-        "./wdio." + platform + ".conf.ts",
-      ],
-      {
-        timeout: 45000,
-        env: {
-          ...process.env,
-          PATH: dir + delimiter + (process.env.PATH ?? ""),
-          BPS_DEVICE: "synthetic",
-          BPS_PLATFORM: platform,
-          BPS_APP: join(dir, android ? "test.apk" : "test.app"),
-          BPS_RUN_DIR: dir,
-          FAIL_CLOSE: android ? "no" : "yes",
-        },
-      },
-    );
+    const app = randomUUID() + (android ? ".apk" : ".app");
+    const path = join("apps", app);
+    if (android) writeFileSync(path, "test", { flag: "wx" });
+    else mkdirSync(path);
+    t.after(() => {
+      rmSync(path, { recursive: true, force: true });
+    });
+    const p: Profile = {
+      platform,
+      app,
+      device: "synthetic",
+      environment: "test",
+      sha256: digest(path),
+    };
+    const previous = process.env;
+    process.env = {
+      ...previous,
+      HOME: dir,
+      PATH:
+        dir +
+        delimiter +
+        join(process.cwd(), "node_modules", ".bin") +
+        delimiter +
+        (previous.PATH ?? ""),
+      FAIL_CLOSE: android ? "no" : "yes",
+    };
+    t.after(() => {
+      process.env = previous;
+    });
+    const result = await run(p, AbortSignal.timeout(45000), {
+      root: join(dir, ".bps-mobile"),
+      doctor: () => Promise.resolve(),
+      launch,
+    });
+    assert.equal(result.observed, "native hierarchy present");
+    assert.equal(result.cleanup, android ? "closed" : "unconfirmed");
+    assert.equal(result.outcome, android ? "passed" : "infrastructure");
     const requested = JSON.parse(
       readFileSync(join(dir, "requested"), "utf8"),
     ) as Record<string, unknown>;
@@ -86,8 +102,5 @@ for (const platform of ["android", "ios"]) {
       android ? true : undefined,
     );
     assert.equal(requested["appium:fullReset"], true);
-    assert.equal(readFileSync(join(dir, "observation"), "utf8"), "present");
-    assert.equal(existsSync(join(dir, "connected")), true);
-    assert.equal(existsSync(join(dir, "closed")), android);
   });
 }

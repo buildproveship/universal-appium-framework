@@ -1,5 +1,5 @@
 import { spawn, execFile } from "node:child_process";
-import { join } from "node:path";
+
 import type { Profile } from "./profile.js";
 
 import { promisify } from "node:util";
@@ -53,8 +53,6 @@ export function launch(
         TEMP: dir,
         BPS_RUN_DIR: dir,
         BPS_PLATFORM: p.platform,
-        BPS_DEVICE: p.device,
-        BPS_APP: join(dir, p.app),
       },
     });
     function stop(force = false) {

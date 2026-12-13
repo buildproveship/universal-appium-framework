@@ -8,6 +8,7 @@ import {
   writeFileSync,
   renameSync,
 } from "node:fs";
+import { deviceKey, sealRun } from "./manifest.js";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { doctor, launch, ToolBlocker } from "./device.js";
@@ -23,9 +24,7 @@ export async function run(
   const p = Object.freeze({ ...profile });
   validateProfile(p);
   const id = randomUUID();
-  const device = createHash("sha256")
-    .update(p.device.toLowerCase())
-    .digest("hex");
+  const device = deviceKey(p.device);
   const lock = join(engine.root, device + ".lock");
   const dir = join(engine.root, id);
   const temp = join(dir, "temp");
@@ -94,6 +93,8 @@ export async function run(
       throw error;
     }
     signal.throwIfAborted();
+    await sealRun(temp, p, record().featureSha256);
+    signal.throwIfAborted();
     started = true;
     cleanup = "unconfirmed";
     outcome = "running";
@@ -130,6 +131,10 @@ export async function run(
     }
     try {
       rmSync(temp, { recursive: true, force: true });
+      if (locked && readFileSync(join(lock, "owner"), "utf8") !== id) {
+        cleanup = "unconfirmed";
+        if (outcome === "passed") outcome = "infrastructure";
+      }
     } catch {
       cleanup = "unconfirmed";
       if (outcome === "passed") outcome = "infrastructure";

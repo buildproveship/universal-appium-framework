@@ -271,3 +271,43 @@ test("portal bounds active entries and expires completed results and retry keys 
   assert.throws(() => client.inspect(access, first), /denied/);
   assert.notEqual(submit("first"), first);
 });
+
+test("WDIO requires a private owned snapshot and refuses changed builds or features", async (t) => {
+  const { p, engine, signal } = fixture(t);
+  const { readRun, deviceKey } = await import("../../src/manifest.js");
+  assert.throws(() => readRun("android", engine.root, engine.root));
+  let verified = false;
+  const normal = engine.launch;
+  engine.launch = (profile, dir, abort) => {
+    const read = () => readRun("android", dir, engine.root);
+    assert.equal(read().device, p.device);
+    assert.throws(() => readRun("ios", dir, engine.root));
+    const app = join(dir, p.app);
+    writeFileSync(app, "changed");
+    assert.throws(read);
+    writeFileSync(app, "synthetic");
+    const feature = join(dir, "app-launch.feature");
+    const source = readFileSync(feature);
+    writeFileSync(feature, "changed");
+    assert.throws(read);
+    writeFileSync(feature, source);
+    writeFileSync(
+      join(engine.root, deviceKey(p.device) + ".lock", "owner"),
+      "other",
+    );
+    assert.throws(read);
+    verified = true;
+    return normal(profile, dir, abort);
+  };
+  const report = await run(p, signal, engine);
+  assert.equal(verified, true);
+  assert.equal(report.cleanup, "unconfirmed");
+  assert.equal(report.outcome, "infrastructure");
+  assert.equal(
+    readFileSync(
+      join(engine.root, deviceKey(p.device) + ".lock", "owner"),
+      "utf8",
+    ),
+    "other",
+  );
+});
