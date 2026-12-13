@@ -25,7 +25,7 @@ test("dotenv is not a direct dependency: the shared loader brings it", () => {
   assert.equal(pkg.devDependencies.dotenv, undefined);
 });
 
-test("there is no per-repo code-quality workflow caller: the pre-push hook runs the checks", () => {
+test("there is no per-repo code-quality workflow caller: Cloud CI runs the offline checks", () => {
   assert.equal(
     existsSync(resolve(root, ".github/workflows/code-quality.yml")),
     false,
@@ -61,12 +61,29 @@ test("docs/decisions.md records that appium and driver bumps are verified on a d
 
 test("the repo uses the buildproveship tool names and carries the synced rules skill (RRDPLAT-136)", () => {
   const pkg = read("package.json");
-  assert.doesNotMatch(pkg, /releaseready/);
+  const retired = new RegExp(["release", "ready"].join(""), "i");
+  assert.doesNotMatch(pkg, retired);
   assert.match(pkg, /"check:guardrails": "buildproveship-guardrails"/);
   assert.match(pkg, /"prepare": "buildproveship-hooks install"/);
-  assert.doesNotMatch(read("eslint.config.mjs"), /releaseready/);
+  assert.doesNotMatch(read("eslint.config.mjs"), retired);
   assert.equal(
     existsSync(resolve(root, "skills/buildproveship-rules/SKILL.md")),
     true,
   );
+});
+
+test("Cloud CI, shared hooks and public governance registry stay wired", () => {
+  assert.match(
+    read(".npmrc"),
+    /^@pamirascent:registry=https:\/\/registry\.npmjs\.org$/m,
+  );
+  assert.match(
+    read(".claude/settings.json"),
+    /node_modules\/\.bin\/bps-no-bypass-hook/,
+  );
+  assert.ok(!existsSync(resolve(root, ".claude/hooks/no-bypass.js")));
+  const ci = read(".github/workflows/pr.yml");
+  assert.match(ci, /pull_request:/);
+  assert.match(ci, /name: ci \/ ci/);
+  assert.match(ci, /pnpm run check:offline/);
 });

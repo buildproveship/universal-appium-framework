@@ -1,0 +1,199 @@
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Exercises the local runner, private reports and portal with device and approval doubles.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { digest, validateProfile, type Profile } from "../../src/profile.js";
+import { expected, validateJourney } from "../../src/journey.js";
+import { run } from "../../src/run.js";
+import { portal } from "../../src/portal.js";
+import { ToolBlocker } from "../../src/device.js";
+
+function fixture(t: TestContext) {
+  const root = mkdtempSync(join(tmpdir(), "mobile-"));
+  const app = randomUUID() + ".apk";
+  const path = join("apps", app);
+  writeFileSync(path, "synthetic", { flag: "wx" });
+  t.after(() => {
+    rmSync(path, { force: true });
+    rmSync(root, { recursive: true, force: true });
+  });
+  const p: Profile = {
+    app,
+    platform: "android",
+    sha256: digest(path),
+    device: "emulator-5554",
+    environment: "test",
+  };
+  const controller = new AbortController();
+  const engine = {
+    root,
+    doctor: () => Promise.resolve(),
+    launch: (_profile: Profile, dir: string, _signal: AbortSignal) => {
+      writeFileSync(join(dir, "observation"), "present");
+      writeFileSync(join(dir, "closed"), "1");
+      return Promise.resolve(0);
+    },
+  };
+  return { p, engine, controller, signal: controller.signal };
+}
+
+test("unsafe or mismatched input cannot reach doctor", async (t) => {
+  const { p, engine, signal } = fixture(t);
+  for (const change of [
+    { platform: "ios" },
+    { platform: "other" },
+    { device: "prod" },
+    { app: "../a.apk" },
+    { app: "secret.apk" },
+    { environment: "live" },
+    { password: "x" },
+    { sha256: "" },
+  ]) {
+    assert.throws(() => {
+      validateProfile({ ...p, ...change } as Profile);
+    });
+  }
+  let calls = 0;
+  engine.doctor = () => {
+    calls++;
+    return Promise.resolve();
+  };
+  const report = await run({ ...p, sha256: "0".repeat(64) }, signal, engine);
+  assert.equal(report.outcome, "blocked");
+  assert.match(report.observed, /SHA-256/);
+  assert.equal(calls, 0);
+});
+
+test("the selected smoke must have exactly one approved implementation on both platforms", () => {
+  const source = readFileSync("features/app-launch.feature", "utf8");
+  validateJourney(source);
+  assert.throws(() => {
+    validateJourney(source.replace(expected, "untrusted"));
+  }, /step 1: unimplemented/);
+  assert.throws(() => {
+    validateJourney(source, {
+      android: [expected],
+      ios: [expected, expected],
+    });
+  }, /ios step 1: ambiguous/);
+  assert.throws(() => {
+    validateJourney(source.replace("@smoke", "@other"));
+  }, /Select exactly/);
+});
+
+test("only the recorded observation can pass and private files are removed", async (t) => {
+  const { p, engine, signal } = fixture(t);
+  const report = await run(p, signal, engine);
+  assert.equal(report.outcome, "passed");
+  const dir = join(engine.root, report.id);
+  assert.equal(existsSync(join(dir, "temp")), false);
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(dir, "result.json"), "utf8")),
+    report,
+  );
+  assert.ok(!JSON.stringify(report).includes(p.device));
+  const launch = engine.launch;
+  engine.launch = (profile, temp, abort) => {
+    const code = launch(profile, temp, abort);
+    writeFileSync(join(temp, "observation"), "empty");
+    return code;
+  };
+  const failure = await run(p, signal, engine);
+  assert.equal(failure.outcome, "assertion");
+  assert.match(failure.observed, /empty/);
+});
+
+test("doctor blockers release locks, disconnected devices remain quarantined", async (t) => {
+  const { p, engine, signal } = fixture(t);
+  const blocked = await run(p, signal, {
+    ...engine,
+    doctor() {
+      throw new ToolBlocker("Check adb");
+    },
+  });
+  assert.equal(blocked.observed, "Check adb");
+  engine.launch = (_p, dir) => {
+    writeFileSync(join(dir, "connected"), "1");
+    writeFileSync(join(dir, "observation"), "private@example.invalid");
+    return Promise.resolve(1);
+  };
+  const result = await run(p, signal, engine);
+  assert.equal(result.outcome, "infrastructure");
+  assert.equal(result.cleanup, "unconfirmed");
+  assert.match(result.observed, /device or automation/);
+  assert.match((await run(p, signal, engine)).observed, /busy/);
+});
+
+test("concurrent ownership, cancellation and verified recovery", async (t) => {
+  const { p, engine, signal, controller } = fixture(t);
+  const active = run(p, signal, engine);
+  const other = run(p, new AbortController().signal, engine);
+  await Promise.resolve();
+  controller.abort();
+  assert.equal((await active).outcome, "cancelled");
+  assert.equal((await other).outcome, "blocked");
+  assert.equal(
+    (await run(p, new AbortController().signal, engine)).outcome,
+    "passed",
+  );
+});
+
+test("portal checks access on each operation and binds retries to approved inputs", async (t) => {
+  const { p, engine } = fixture(t);
+  let count = 0;
+  const client = portal(
+    "one",
+    (credential) => ({
+      subject: credential,
+      project: credential === "foreign" ? "two" : "one",
+      expiresAt: credential === "expired" ? 0 : Date.now() + 60000,
+    }),
+    (_id, _p, b) => b.caseRevision === "1",
+    (profile, signal) => {
+      count++;
+      return run(profile, signal, engine);
+    },
+  );
+  const access = { version: 1, credential: "owner" };
+  const binding = { caseRevision: "1", recipeRevision: "2", dataRevision: "3" };
+  for (const invalid of [
+    { ...access, version: 2 },
+    { ...access, credential: "expired" },
+    { ...access, credential: "foreign" },
+  ]) {
+    assert.throws(() => client.submit(invalid, "retry", p, binding));
+    assert.throws(() => client.inspect(invalid, "missing"));
+    assert.throws(() => {
+      client.cancel(invalid, "missing");
+    });
+  }
+  assert.throws(() =>
+    client.submit(access, "retry", p, { ...binding, caseRevision: "0" }),
+  );
+  assert.equal(count, 0);
+  const id = client.submit(access, "retry", p, binding);
+  assert.equal(client.submit(access, "retry", p, binding), id);
+  assert.throws(() =>
+    client.submit(access, "retry", { ...p, device: "another" }, binding),
+  );
+  assert.equal(count, 1);
+  const other = { ...access, credential: "other" };
+  assert.throws(() => client.inspect(other, id));
+  assert.throws(() => {
+    client.cancel(other, id);
+  });
+  client.cancel(access, id);
+  assert.equal((await client.inspect(access, id)).outcome, "cancelled");
+});
