@@ -57,5 +57,8 @@
     "pre-commit": [
       "node node_modules/@pamirascent/code-governance/guardrails/arch-cli.js --staged"
     ]
+  },
+  "dependencies": {
+    "zod": "4.6.7"
   }
 }
