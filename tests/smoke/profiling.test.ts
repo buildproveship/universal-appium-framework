@@ -358,3 +358,27 @@ test("platform freeze policy, insufficient repeats and clean frames", async () =
   });
   assert.equal(evaluate(clean, { jank: 0 }).jank, "pass");
 });
+
+test("cancellation before or during registration skips reads and releases the session", async (t) => {
+  for (const alreadyAborted of [true, false]) {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const { session, calls } = double(android);
+    if (alreadyAborted) controller.abort();
+    else {
+      const register = signal.addEventListener.bind(signal);
+      t.mock.method(
+        signal,
+        "addEventListener",
+        (...args: Parameters<typeof register>) => {
+          controller.abort();
+          register(...args);
+        },
+      );
+    }
+    const a = await profileV1(android, session, signal);
+    assert.deepEqual(calls, ["stop", "release"]);
+    assert.deepEqual(a.startup, { unavailable: "cancelled" });
+    assert.equal(a.cleanup, "released");
+  }
+});

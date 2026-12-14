@@ -31,7 +31,6 @@ export async function profileV1(
   let cleanup: Artifact["cleanup"] = "released";
   const aborted = () => signal.aborted;
   async function read(name: Collector) {
-    if (aborted()) return "cancelled";
     let cancel!: () => void;
     const cancelled = new Promise<string>((resolve) => {
       cancel = () => {
@@ -40,6 +39,7 @@ export async function profileV1(
     });
     signal.addEventListener("abort", cancel, { once: true });
     try {
+      if (aborted()) return "cancelled";
       return await Promise.race([session.read(name, signal), cancelled]);
     } catch {
       return signal.aborted ? "cancelled" : "disconnected";
