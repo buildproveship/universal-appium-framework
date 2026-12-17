@@ -33,7 +33,7 @@
   "devDependencies": {
     "@cucumber/gherkin": "42.0.1",
     "@cucumber/messages": "34.2.1",
-    "@pamirascent/code-governance": "^14.32.0",
+    "@pamirascent/code-governance": "^14.36.0",
     "@types/node": "22.19.11",
     "@wdio/allure-reporter": "10.1.0",
     "@wdio/appium-service": "10.1.1",

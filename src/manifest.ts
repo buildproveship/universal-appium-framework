@@ -1,11 +1,14 @@
 import { createServer } from "node:net";
 import { once } from "node:events";
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { validateJourney, type Platform } from "./journey.js";
-import { validateProfile, digest, type Profile } from "./profile.js";
+import type { Profile } from "./profile.js";
+import { privateDir, readText } from "./paths.js";
+import type { Platform } from "./journey.js";
+import { validateJourney } from "./journey.js";
+import { validateProfile, snapshotKey } from "./profile.js";
 
 export function deviceKey(device: string) {
   return createHash("sha256").update(device.toLowerCase()).digest("hex");
@@ -15,6 +18,7 @@ export async function sealRun(
   temp: string,
   profile: Profile,
   featureSha256: string,
+  key: string,
 ) {
   // Ask the OS for a free loopback port. The unique base path also protects
   // the handoff window between releasing the port and Appium binding it.
@@ -32,7 +36,7 @@ export async function sealRun(
     throw new Error("No Appium port available");
   writeFileSync(
     join(temp, "manifest.json"),
-    JSON.stringify({ profile, featureSha256, port: address.port }),
+    JSON.stringify({ profile, featureSha256, key, port: address.port }),
     { flag: "wx", mode: 0o600 },
   );
 }
@@ -48,41 +52,40 @@ export function readRun(
   const invalid = new Error(
     "Run the validated smoke script with an active device lock",
   );
-  if (!/^[a-f0-9-]{36}$/.test(id) || dir !== join(root, id, "temp"))
-    throw invalid;
-  for (const path of [root, dirname(dir), dir]) {
-    const info = lstatSync(path);
-    if (
-      !info.isDirectory() ||
-      (info.mode & 0o077) !== 0 ||
-      info.uid !== process.getuid?.()
-    )
-      throw invalid;
-  }
+  if (!/^[a-f0-9-]{36}$/.test(id)) throw invalid;
+  root = privateDir(root);
+  const parent = privateDir(join(root, id));
+  if (privateDir(dir) !== join(parent, "temp")) throw invalid;
+  dir = join(parent, "temp");
+  privateDir(dir);
   const manifest = join(dir, "manifest.json");
   if (!lstatSync(manifest).isFile()) throw invalid;
-  const { profile, featureSha256, port } = JSON.parse(
-    readFileSync(manifest, "utf8"),
-  ) as { profile: Profile; featureSha256: string; port: number };
+  const { profile, featureSha256, key, port } = JSON.parse(
+    readText(dir, "manifest.json"),
+  ) as { profile: Profile; featureSha256: string; key: string; port: number };
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw invalid;
   validateProfile(profile);
   const lock = join(root, deviceKey(profile.device) + ".lock");
   if (
     profile.platform !== platform ||
-    readFileSync(join(lock, "owner"), "utf8") !== id
+    readText(privateDir(lock), "owner") !== id
   )
     throw invalid;
   const app = join(dir, profile.app);
   const feature = join(dir, "app-launch.feature");
-  if (!lstatSync(feature).isFile() || digest(feature) !== featureSha256)
+  const source = readText(dir, "app-launch.feature");
+  if (
+    !lstatSync(feature).isFile() ||
+    createHash("sha256").update(source).digest("hex") !== featureSha256
+  )
     throw invalid;
-  validateJourney(readFileSync(feature, "utf8"));
+  validateJourney(source);
   if (
     realpathSync(app) !== join(realpathSync(dir), profile.app) ||
     !(platform === "android"
       ? lstatSync(app).isFile()
       : lstatSync(app).isDirectory()) ||
-    digest(app) !== profile.sha256
+    snapshotKey(app, profile.sha256) !== key
   )
     throw invalid;
   return { app, device: profile.device, port, path: "/run/" + id };
