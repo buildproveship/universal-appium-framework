@@ -10,6 +10,8 @@ import { launch } from "../../src/device.js";
 
 import {
   mkdirSync,
+  readdirSync,
+  statSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -69,7 +71,7 @@ for (const platform of ["android", "ios"] as const) {
       app,
       device: "synthetic",
       environment: "test",
-      sha256: digest(path),
+      sha256: await digest(path),
     };
     const previous = process.env;
     process.env = {
@@ -91,6 +93,13 @@ for (const platform of ["android", "ios"] as const) {
       doctor: () => Promise.resolve(),
       launch,
     });
+    const logs = join(dir, ".bps-mobile", result.id, "diagnostics");
+    assert.equal(statSync(join(logs, "wdio.log")).mode & 0o777, 0o600);
+    assert.ok(
+      readdirSync(join(logs, "allure-results")).some((name) =>
+        name.endsWith("-result.json"),
+      ),
+    );
     assert.equal(result.observed, "native hierarchy present");
     assert.equal(result.cleanup, android ? "closed" : "unconfirmed");
     assert.equal(result.outcome, android ? "passed" : "infrastructure");

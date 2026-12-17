@@ -1,3 +1,4 @@
+import { parseArgs } from "node:util";
 import type { Platform } from "./journey.js";
 import type { Profile } from "./profile.js";
 
@@ -37,4 +38,11 @@ export function buildChildEnv(
     BPS_RUN_DIR: dir,
     BPS_PLATFORM: platform,
   };
+}
+
+export function singleArgument() {
+  const { positionals } = parseArgs({ allowPositionals: true });
+  if (positionals.length !== 1 || !positionals[0])
+    throw new Error("Expected one argument");
+  return positionals[0];
 }

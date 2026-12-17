@@ -9,7 +9,6 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
-  pull-requests: read
 jobs:
   ci:
     name: ci / ci
@@ -17,36 +16,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Identify documentation-only changes
-        # Ready Renovate PRs always need the full Linux checks for auto-merge.
-        id: changes
-        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'renovate[bot]'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          COUNT: ${{ github.event.pull_request.changed_files }}
-        shell: bash
-        run: |
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" |
-            jq -r --argjson count "$COUNT" '
-              def doc: endswith(".md") or startswith("docs/") or . == "LICENSE";
-              flatten | ($count > 0 and length == $count and
-                all(.[]; (.filename | doc) and ((.previous_filename // .filename) | doc))) |
-              "docs=\(.)"' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.changes.outputs.docs != 'true'
         with:
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.changes.outputs.docs != 'true'
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: corepack enable
-        if: steps.changes.outputs.docs != 'true'
       - name: Cache pnpm store
-        if: steps.changes.outputs.docs != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/pnpm/store
@@ -54,9 +33,8 @@ jobs:
           restore-keys: |
             pnpm-store-${{ runner.os }}-${{ runner.arch }}-
       - run: pnpm install --frozen-lockfile --ignore-scripts
-        if: steps.changes.outputs.docs != 'true'
       - name: Check architecture against the PR base
-        if: steps.changes.outputs.docs != 'true' && github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -64,4 +42,3 @@ jobs:
           git cat-file -e "$BASE_SHA^{commit}"
           node_modules/.bin/bps-arch-guard --base "$BASE_SHA"
       - run: pnpm run check:offline
-        if: steps.changes.outputs.docs != 'true'

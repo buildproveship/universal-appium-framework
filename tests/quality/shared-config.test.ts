@@ -107,14 +107,27 @@ test("Cloud CI, shared hooks and public governance registry stay wired", () => {
   );
 });
 
-test("required CI classifies changes before checkout and starts when ready", () => {
+test("required CI checks Markdown changes and starts when ready", () => {
   const workflow = read(".github/workflows/pr.yml");
   assert.match(workflow, /ready_for_review/);
   assert.match(workflow, /!github.event.pull_request.draft/);
-  assert.match(workflow, /gh api --paginate --slurp[\s\S]*actions\/checkout/);
-  assert.equal(
-    workflow.match(/steps.changes.outputs.docs != 'true'/g)?.length,
-    7,
+  assert.doesNotMatch(
+    workflow,
+    /paths(-ignore)?:|outputs.docs|documentation-only/,
+  );
+  assert.deepEqual(
+    workflow
+      .split("\n")
+      .filter((line) => line.trim().startsWith("if:"))
+      .map((line) => line.trim()),
+    [
+      "if: github.event_name != 'pull_request' || !github.event.pull_request.draft",
+      "if: github.event_name == 'pull_request'",
+    ],
+  );
+  assert.match(
+    workflow,
+    /actions\/checkout[\s\S]*pnpm install[\s\S]*pnpm run check:offline/,
   );
   const manifest = JSON.parse(read("package.json")) as {
     engines: { node: string };

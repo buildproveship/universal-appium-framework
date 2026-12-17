@@ -24,7 +24,7 @@ Use a dedicated OS user and disposable non-production device. **Full reset can u
 | Android SDK and JDK | `pnpm run appium:drivers:android` | `pnpm run setup:check:android` | `pnpm run test:android` |
 | macOS with Xcode    | `pnpm run appium:drivers:ios`     | `pnpm run setup:check:ios`     | `pnpm run test:ios`     |
 
-Ctrl-C cancels. Runs time out after five minutes. Read `~/.bps-mobile/<id>/result.json`. Raw output is withheld. If cleanup is unconfirmed, stop any remaining owned session, reset the disposable target and verify the lock's owner matches the run ID before removing its private temp folder and `~/.bps-mobile/<device hash>.lock`. Never clear an active lock.
+Ctrl-C cancels. Runs time out after five minutes. Read `~/.bps-mobile/<id>/result.json`. The report withholds raw output. Treat the adjacent private `diagnostics/` directory as sensitive. It can contain doctor output, WDIO logs and Allure results. Keep these on the dedicated runner, restrict the run root to mode `0700` and remove the evidence after local investigation. Do not upload it. If cleanup is unconfirmed, stop any remaining owned session, reset the disposable target and verify the lock's owner matches the run ID before removing its private temp folder and `~/.bps-mobile/<device hash>.lock`. Never clear an active lock.
 
 ## Optional portal
 
