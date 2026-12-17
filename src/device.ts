@@ -124,10 +124,12 @@ export async function launch(
   signal: AbortSignal,
 ): Promise<number | null> {
   signal.throwIfAborted();
-  const fd = openSync(join(diagnostics(dir), "wdio.log"), "wx", 0o600);
+
   const group = process.platform !== "win32";
   function start() {
+    let fd: number | undefined;
     try {
+      fd = openSync(join(diagnostics(dir), "wdio.log"), "wx", 0o600);
       signal.throwIfAborted();
       return spawn("wdio", ["run", "./wdio." + p.platform + ".conf.ts"], {
         cwd: project,
@@ -135,8 +137,13 @@ export async function launch(
         stdio: ["ignore", fd, fd],
         env: buildChildEnv(dir, p.platform),
       });
+    } catch (error) {
+      signal.throwIfAborted();
+      throw new LaunchFailure(
+        error instanceof Error ? error : new Error("Launch failed"),
+      );
     } finally {
-      closeSync(fd);
+      if (fd !== undefined) closeSync(fd);
     }
   }
   const child = start();

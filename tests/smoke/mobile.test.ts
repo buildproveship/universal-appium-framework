@@ -4,6 +4,7 @@
 // Scope: Exercises the local runner, private reports and portal with device and approval doubles.
 import { getEventListeners } from "node:events";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -230,6 +231,7 @@ test("detached launch handles missing executable and pre-existing cancellation",
     process.env.PATH = engine.root;
     await assert.rejects(launch(p, engine.root, signal), { code: "ENOENT" });
     assert.equal(getEventListeners(signal, "abort").length, 0);
+    await assert.rejects(launch(p, engine.root, signal), { code: "EEXIST" });
     writeFileSync(join(engine.root, "wdio"), "#!/bin/sh\nexec /bin/sleep 3\n", {
       mode: 0o700,
     });
@@ -289,7 +291,9 @@ test("WDIO requires a private owned snapshot and refuses changed builds or featu
   const normal = engine.launch;
   engine.launch = (profile, dir, abort) => {
     const read = () => readRun("android", dir, engine.root);
+    const streams = t.mock.method(fs, "createReadStream");
     assert.equal(read().device, p.device);
+    assert.equal(streams.mock.callCount(), 0);
     assert.throws(() => readRun("ios", dir, engine.root));
     const app = join(dir, p.app);
     writeFileSync(app, "changed");
@@ -338,6 +342,7 @@ test("abort signals the detached group and releases listeners", async (t) => {
   const [pid, sig] = kills.mock.calls[0].arguments;
   assert.ok(pid < 0);
   assert.equal(sig, "SIGINT");
+  assert.deepEqual(kills.mock.calls.at(-1)?.arguments, [pid, "SIGKILL"]);
   assert.equal(getEventListeners(signal, "abort").length, 0);
 });
 
@@ -425,10 +430,13 @@ test("multi-chunk APK digest matches sha256sum and symlinks are rejected", async
   const data = Buffer.alloc(131073, 42);
   const path = join(engine.root, "large.apk");
   writeFileSync(path, data);
+  const streams = t.mock.method(fs, "createReadStream");
   assert.equal(
     await digest(path),
     createHash("sha256").update(data).digest("hex"),
   );
+  assert.equal(streams.mock.callCount(), 1);
+  assert.equal(streams.mock.calls[0].result?.readableHighWaterMark, 65536);
   const link = join(engine.root, "link");
   symlinkSync(path, link);
   await assert.rejects(digest(link), /regular/);
