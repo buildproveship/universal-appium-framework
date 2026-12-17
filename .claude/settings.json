@@ -14,6 +14,15 @@
             "command": "hook=\"$CLAUDE_PROJECT_DIR/node_modules/.bin/bps-no-bypass-hook\"; if [ -x \"$hook\" ]; then exec \"$hook\"; fi; node -e 'const command = JSON.parse(require(\"node:fs\").readFileSync(0,\"utf8\")).tool_input?.command; if (![\"corepack enable\",\"pnpm install --frozen-lockfile\",\"pnpm install --frozen-lockfile --ignore-scripts\"].includes(command)) {console.error(\"Install the shared hook with pnpm install --frozen-lockfile\");process.exit(2)}' || exit 2"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pnpm exec bps-no-bypass-hook"
+          }
+        ]
       }
     ]
   }

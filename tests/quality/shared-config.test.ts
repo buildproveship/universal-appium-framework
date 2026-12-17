@@ -70,6 +70,12 @@ test("the repo uses the buildproveship tool names and carries the synced rules s
     existsSync(resolve(root, "skills/buildproveship-rules/SKILL.md")),
     true,
   );
+  assert.equal(
+    existsSync(resolve(root, "skills/buildproveship-code-quality/SKILL.md")),
+    true,
+  );
+  assert.equal(existsSync(resolve(root, ".claude/skills")), false);
+  assert.equal(read(".nvmrc").trim(), "24.24.0");
 });
 
 test("Cloud CI, shared hooks and public governance registry stay wired", () => {
@@ -99,7 +105,7 @@ test("Cloud CI, shared hooks and public governance registry stay wired", () => {
   assert.equal(pkg.scripts["check:arch"], "bps-arch-guard");
   assert.match(
     pkg.devDependencies["@pamirascent/code-governance"] ?? "",
-    /\^14\.32\.0/,
+    /\^14\.36\.0/,
   );
   assert.match(
     (pkg["buildproveship-hooks"]?.["pre-commit"] ?? []).join(" "),
