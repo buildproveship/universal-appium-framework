@@ -4,12 +4,16 @@ import { join } from "node:path";
 import { readRunDir } from "./env.js";
 import { privateDir } from "./paths.js";
 
-type Rule =
+export type Rule =
   | "RBAC"
   | "PII_MASKING"
   | "HKD_LEDGER_MATH"
   | "ED25519_SIGNATURE"
-  | "IDEMPOTENT_QR_REPLAY";
+  | "IDEMPOTENT_QR_REPLAY"
+  | "PROTECTED_ROUTE_GUARD"
+  | "DEEP_LINK_ALLOWLIST"
+  | "OFFLINE_QUEUE_REPLAY"
+  | "OFFLINE_CONFLICT_RETENTION";
 export class InvariantFailure extends AssertionError {
   constructor(
     readonly artifact: Readonly<{

@@ -67,6 +67,7 @@ test("tiers exist and reject floating tags, missing versions and excessive minut
     assert.match(read(file), /pnpm install/u);
   const source = read("pr.yml");
   assert.match(source, /gitleaks git/u);
+  assert.match(source, /pnpm run prove:starter-bridge/u);
   assert.match(source, /branches: \["\*\*"\]/u);
   for (const replacement of ["@main", "@v4", "@v3", "@abc"])
     assert.throws(() =>

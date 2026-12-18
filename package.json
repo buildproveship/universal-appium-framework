@@ -18,6 +18,7 @@
     "setup:check:android": "pnpm run setup:check && appium driver doctor uiautomator2",
     "setup:check:ios": "pnpm run setup:check && appium driver doctor xcuitest",
     "setup:check:app": "tsx scripts/check-app-path.ts",
+    "prove:starter-bridge": "tsx scripts/prove-starter-bridge.ts",
     "test:smoke:offline": "node --import tsx --test --test-concurrency=4 tests/smoke/*.test.ts",
     "test:setup": "node --import tsx --test --test-concurrency=4 tests/setup/*.test.ts",
     "lint": "eslint . --max-warnings 0",
