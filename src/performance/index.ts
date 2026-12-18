@@ -50,22 +50,21 @@ export async function profileV1(
   let data;
   try {
     const profile = checked(request, input);
-    if (
-      !isDeepStrictEqual(profile, checked(request, session.authorized)) ||
-      profile.frozenMs <= 1000 / profile.refreshHz
-    )
+    if (!isDeepStrictEqual(profile, checked(request, session.authorized)))
       throw new Error("Invalid profiling configuration");
+    const [startup, frames, resources, network] = await Promise.all([
+      read("startup"),
+      read("frames"),
+      read("resources"),
+      read("network"),
+    ]);
     data = {
       version: 1,
       profile,
-      startup: collect(collectors.startup, await read("startup"), profile),
-      frames: collect(collectors.frames, await read("frames"), profile),
-      resources: collect(
-        collectors.resources,
-        await read("resources"),
-        profile,
-      ),
-      network: collect(collectors.network, await read("network"), profile),
+      startup: collect(collectors.startup, startup, profile),
+      frames: collect(collectors.frames, frames, profile),
+      resources: collect(collectors.resources, resources, profile),
+      network: collect(collectors.network, network, profile),
     };
   } finally {
     try {

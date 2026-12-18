@@ -31,7 +31,11 @@ async function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "mobile-"));
 
   const app = randomUUID() + ".apk";
-  const path = join("apps", app);
+  const buildRoot = mkdtempSync(join(tmpdir(), "build-"));
+  t.after(() => {
+    rmSync(buildRoot, { recursive: true, force: true });
+  });
+  const path = join(buildRoot, app);
   writeFileSync(path, "synthetic", { flag: "wx" });
   t.after(() => {
     rmSync(path, { force: true });
@@ -47,6 +51,7 @@ async function fixture(t: TestContext) {
   const controller = new AbortController();
   const engine = {
     root,
+    buildRoot,
     doctor: () => Promise.resolve(),
     launch: (_profile: Profile, dir: string, _signal: AbortSignal) => {
       writeFileSync(join(dir, "observation"), "present");
@@ -178,6 +183,7 @@ test("portal checks access on each operation and binds retries to approved input
   const binding = { caseRevision: "1", recipeRevision: "2", dataRevision: "3" };
   for (const invalid of [
     { ...access, version: 2 },
+    { ...access, extra: "untrusted" },
     { ...access, credential: "expired" },
     { ...access, credential: "foreign" },
   ]) {
@@ -293,6 +299,14 @@ test("WDIO requires a private owned snapshot and refuses changed builds or featu
     const read = () => readRun("android", dir, engine.root);
     const streams = t.mock.method(fs, "createReadStream");
     assert.equal(read().device, p.device);
+    const manifest = join(dir, "manifest.json");
+    const original = readFileSync(manifest, "utf8");
+    writeFileSync(
+      manifest,
+      JSON.stringify({ ...JSON.parse(original), port: 80 }),
+    );
+    assert.throws(read);
+    writeFileSync(manifest, original);
     assert.equal(streams.mock.callCount(), 0);
     assert.throws(() => readRun("ios", dir, engine.root));
     const app = join(dir, p.app);

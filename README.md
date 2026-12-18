@@ -8,7 +8,7 @@ Use Node 22.22.1 or newer in the 22 series, or Node 24+, and the pinned pnpm ver
 
 ```sh
 corepack enable
-pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile --ignore-scripts
 pnpm run prepare
 pnpm run check:offline
 ```
@@ -29,3 +29,7 @@ Ctrl-C cancels. Runs time out after five minutes. Read `~/.bps-mobile/<id>/resul
 ## Optional portal
 
 Embed `portal` from `src/portal.ts` in a trusted local client. Supply a credential verifier (expiry in Unix milliseconds) and a current joint case, recipe and data approval check for the exact project and profile. Use version 1 to submit, inspect or cancel by reference. Each adapter holds at most 256 active or retained runs. Results and subject-scoped retry keys expire one hour after settlement or on process exit. Reuse after expiry starts a new run. Results stay on disk independently. There is no outbound delivery or credential-bearing journey.
+
+### Offline runner boundaries
+
+Appium binds a random high loopback port directly. A binding conflict must fail startup. Investigate unconfirmed cleanup before retrying. The four profiling readers run concurrently and must respect cancellation. The profiling inbox retains up to 256 artifacts for one hour from first delivery. Replays do not extend that window.

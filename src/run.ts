@@ -22,7 +22,7 @@ const runtime = { doctor, launch, root: join(homedir(), ".bps-mobile") };
 export async function run(
   profile: Profile,
   cancel: AbortSignal,
-  engine = runtime,
+  engine: typeof runtime & { buildRoot?: string } = runtime,
 ) {
   const id = randomUUID();
   let device = "",
@@ -119,7 +119,7 @@ export async function run(
     writeFileSync(join(lock, "owner"), id, { flag: "wx", mode: 0o600 });
     owned = true;
     blocker = "Check local build path, platform and approved SHA-256";
-    const key = await stage(p, temp, signal);
+    const key = await stage(p, temp, signal, engine.buildRoot);
     signal.throwIfAborted();
     blocker = "Check device tooling";
     try {
@@ -130,7 +130,7 @@ export async function run(
     }
     signal.throwIfAborted();
     blocker = "Check private run manifest";
-    await sealRun(temp, p, featureSha256, key);
+    sealRun(temp, p, featureSha256, key);
     signal.throwIfAborted();
     blocker = "Check run report permissions";
     outcome = "running";

@@ -1,3 +1,18 @@
+import { retained } from "./retention.js";
+import { z } from "zod";
+const revision = z
+  .string()
+  .max(256)
+  .refine((v) => !!v.trim());
+const bindingSchema = z.strictObject({
+  caseRevision: revision,
+  recipeRevision: revision,
+  dataRevision: revision,
+});
+const accessSchema = z.strictObject({
+  version: z.literal(1),
+  credential: z.string().min(1),
+});
 import { randomUUID } from "node:crypto";
 import { run } from "./run.js";
 import { validateProfile, type Profile } from "./profile.js";
@@ -32,9 +47,10 @@ export function portal(
   approve: (identity: Identity, profile: Profile, binding: Binding) => boolean,
   execute = run,
 ) {
-  const entries = new Map<string, Entry>();
+  const entries = retained<Entry>();
   function authorize(access: Access) {
-    if (access.version !== 1) throw new Error("Unsupported contract version");
+    if (!accessSchema.safeParse(access).success)
+      throw new Error("Unsupported contract version");
     const identity = verify(access.credential);
     if (
       !project ||
@@ -67,12 +83,8 @@ export function portal(
         binding.dataRevision,
       ];
       if (
-        typeof key !== "string" ||
-        !key ||
-        key.length > 256 ||
-        versions.some(
-          (v) => typeof v !== "string" || v.length > 256 || !v.trim(),
-        ) ||
+        !z.string().min(1).max(256).safeParse(key).success ||
+        !bindingSchema.safeParse(binding).success ||
         !Object.is(approve(identity, profile, binding), true)
       )
         throw new Error("Current joint approval required");
@@ -91,13 +103,13 @@ export function portal(
           throw new Error("Retry inputs changed");
         return prior.reference;
       }
-      if (entries.size >= 256)
+      if (entries.full)
         throw new Error("Portal capacity reached. Retry later.");
       const stop = new AbortController();
       const reference = randomUUID();
       const result = execute(profile, stop.signal);
 
-      entries.set(reference, {
+      entries.add(reference, {
         owner: identity.subject,
         reference,
         fingerprint,
@@ -106,13 +118,9 @@ export function portal(
       });
       retries.set(retry, reference);
       function expire() {
-        setTimeout(
-          () => {
-            entries.delete(reference);
-            retries.delete(retry);
-          },
-          60 * 60 * 1000,
-        ).unref();
+        entries.expire(reference, () => {
+          retries.delete(retry);
+        });
       }
       void result.then(expire, expire);
       return reference;

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { pipeline } from "node:stream/promises";
 import { project } from "./paths.js";
 import { createHash } from "node:crypto";
@@ -12,41 +13,27 @@ import {
   createWriteStream,
 } from "node:fs";
 import { join } from "node:path";
-import type { Platform } from "./journey.js";
 
-export type Profile = Readonly<{
-  platform: Platform;
-  device: string;
-  app: string;
-  sha256: string;
-  environment: "test" | "qa" | "sandbox";
-}>;
-
+const localName = z
+  .string()
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/)
+  .refine((v) => !/prod|live|secret|passw|token|credential|api.?key/i.test(v));
+export const profileSchema = z
+  .strictObject({
+    platform: z.enum(["android", "ios"]),
+    device: localName,
+    app: localName,
+    sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    environment: z.enum(["test", "qa", "sandbox"]),
+  })
+  .refine((p) => p.app.endsWith(p.platform === "android" ? ".apk" : ".app"));
+export type Profile = Readonly<z.infer<typeof profileSchema>>;
 export function validateProfile(p: Profile) {
-  if (!["android", "ios"].includes(p.platform))
-    throw new Error("Choose android or ios");
-  if (
-    !["test", "qa", "sandbox"].includes(p.environment) ||
-    Object.keys(p).some(
-      (k) =>
-        !["platform", "device", "app", "sha256", "environment"].includes(k),
-    ) ||
-    ![p.device, p.app].every(
-      (v) =>
-        typeof v === "string" &&
-        /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(v) &&
-        !/prod|live|secret|passw|token|credential|api.?key/i.test(v),
-    )
-  )
+  if (!profileSchema.safeParse(p).success)
     throw new Error(
-      "Use a non-production device ID, local build name and approved test environment only",
+      "Invalid non-production device, platform, build, SHA-256 or environment",
     );
-  if (!p.app.endsWith(p.platform === "android" ? ".apk" : ".app"))
-    throw new Error("Build extension must match platform (.apk or .app)");
-  if (typeof p.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(p.sha256))
-    throw new Error("Provide the approved build SHA-256");
 }
-
 const chunkSize = 64 * 1024;
 function stream(path: string, signal?: AbortSignal) {
   return createReadStream(path, {
@@ -137,9 +124,13 @@ async function copy(source: string, target: string, signal: AbortSignal) {
   } else throw new Error("Invalid build entry");
 }
 
-export async function stage(p: Profile, temp: string, signal: AbortSignal) {
+export async function stage(
+  p: Profile,
+  temp: string,
+  signal: AbortSignal,
+  root = join(project, "apps"),
+) {
   validateProfile(p);
-  const root = join(project, "apps");
   const source = join(root, p.app);
   const target = join(realpathSync(temp), p.app);
   if (

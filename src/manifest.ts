@@ -1,6 +1,5 @@
-import { createServer } from "node:net";
-import { once } from "node:events";
-import { createHash } from "node:crypto";
+import { z } from "zod";
+import { createHash, randomInt } from "node:crypto";
 import { lstatSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -8,35 +7,24 @@ import type { Profile } from "./profile.js";
 import { privateDir, readText } from "./paths.js";
 import type { Platform } from "./journey.js";
 import { validateJourney } from "./journey.js";
-import { validateProfile, snapshotKey } from "./profile.js";
+import { profileSchema, snapshotKey } from "./profile.js";
 
 export function deviceKey(device: string) {
   return createHash("sha256").update(device.toLowerCase()).digest("hex");
 }
 
-export async function sealRun(
+export function sealRun(
   temp: string,
   profile: Profile,
   featureSha256: string,
   key: string,
 ) {
-  // Ask the OS for a free loopback port. The unique base path also protects
-  // the handoff window between releasing the port and Appium binding it.
-  const server = createServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  await new Promise<void>((resolve, reject) => {
-    server.close((error) => {
-      if (error) reject(error);
-      else resolve();
-    });
-  });
-  if (!address || typeof address === "string")
-    throw new Error("No Appium port available");
+  // Appium is the first and only binder. WDIO waits for its own child's
+  // listener readiness before creating a session. A collision fails startup.
+  const port = randomInt(49152, 65536);
   writeFileSync(
     join(temp, "manifest.json"),
-    JSON.stringify({ profile, featureSha256, key, port: address.port }),
+    JSON.stringify({ profile, featureSha256, key, port }),
     { flag: "wx", mode: 0o600 },
   );
 }
@@ -60,11 +48,17 @@ export function readRun(
   privateDir(dir);
   const manifest = join(dir, "manifest.json");
   if (!lstatSync(manifest).isFile()) throw invalid;
-  const { profile, featureSha256, key, port } = JSON.parse(
-    readText(dir, "manifest.json"),
-  ) as { profile: Profile; featureSha256: string; key: string; port: number };
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw invalid;
-  validateProfile(profile);
+  const hash = z.string().regex(/^[a-f0-9]{64}$/);
+  const parsed = z
+    .strictObject({
+      profile: profileSchema,
+      featureSha256: hash,
+      key: hash,
+      port: z.int().min(49152).max(65535),
+    })
+    .safeParse(JSON.parse(readText(dir, "manifest.json")));
+  if (!parsed.success) throw invalid;
+  const { profile, featureSha256, key, port } = parsed.data;
   const lock = join(root, deviceKey(profile.device) + ".lock");
   if (
     profile.platform !== platform ||

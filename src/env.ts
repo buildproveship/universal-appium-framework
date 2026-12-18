@@ -31,7 +31,13 @@ export function buildChildEnv(
   platform: Platform,
 ): NodeJS.ProcessEnv {
   return {
-    ...process.env,
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([name]) =>
+        /^(?:HOME|PATH|USER|LOGNAME|SHELL|LANG|LC_ALL|TZ|SYSTEMROOT|COMSPEC|PATHEXT|JAVA_HOME|ANDROID_HOME|ANDROID_SDK_ROOT|ANDROID_USER_HOME|ANDROID_AVD_HOME|APPIUM_HOME|DEVELOPER_DIR|XCODE_SELECT_PATH|GRADLE_USER_HOME)$/i.test(
+          name,
+        ),
+      ),
+    ),
     TMPDIR: dir,
     TMP: dir,
     TEMP: dir,

@@ -55,6 +55,7 @@ export async function doctor(p: Profile, signal: AbortSignal, dir: string) {
     try {
       const { stdout, stderr } = await command(name, args, {
         timeout,
+        env: buildChildEnv(dir, p.platform),
         signal,
         encoding: "utf8",
         cwd: project,
