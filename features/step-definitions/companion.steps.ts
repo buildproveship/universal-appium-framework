@@ -1,3 +1,4 @@
+import { compiledJourney } from "../../src/page-objects/compiled.page.js";
 import { companionTheme } from "../../src/env.js";
 import { Given, When, Then } from "@wdio/cucumber-framework";
 import assert from "node:assert/strict";
@@ -10,7 +11,7 @@ import { requireBudget, requireMasked } from "../../src/mobile-guard.js";
 Given("I enter the demo workspace with the simulated passkey", async () => {
   const mode = companionTheme();
   await hierarchy("Offline demo · " + mode);
-  await tap("Simulate passkey");
+  await compiledJourney();
   await hierarchy("Live pulse");
 });
 When("I follow the new pin from Pulse", async () => {

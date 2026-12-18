@@ -3,7 +3,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]
+    branches: ["**"]
 concurrency:
   group: mobile-${{ github.ref }}
   cancel-in-progress: true
@@ -42,3 +42,5 @@ jobs:
           git cat-file -e "$BASE_SHA^{commit}"
           node_modules/.bin/bps-arch-guard --base "$BASE_SHA"
       - run: pnpm run check:offline
+      - uses: pamirascent/code-governance/.github/actions/install-gitleaks@045998e23d7b2650a0b1c5c7a528fd3f4cb17b4f # v14.25.0
+      - run: gitleaks git --redact
