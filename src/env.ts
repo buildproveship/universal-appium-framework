@@ -46,3 +46,10 @@ export function singleArgument() {
     throw new Error("Expected one argument");
   return positionals[0];
 }
+
+export function companionTheme() {
+  const theme = process.env.COMPANION_THEME;
+  if (theme !== "light" && theme !== "dark")
+    throw new Error("Set COMPANION_THEME to light or dark");
+  return theme;
+}
