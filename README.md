@@ -33,3 +33,9 @@ Embed `portal` from `src/portal.ts` in a trusted local client. Supply a credenti
 ### Offline runner boundaries
 
 Appium binds a random high loopback port directly. A binding conflict must fail startup. Investigate unconfirmed cleanup before retrying. The four profiling readers run concurrently and must respect cancellation. The profiling inbox retains up to 256 artifacts for one hour from first delivery. Replays do not extend that window.
+
+For Performance Studio, pass the artifact from `profileV1` to
+`performanceStudioJsonV1` for compact schema-ordered JSON. For authorized
+offline captures use `collectProfileV1(request, samples, cleanup)` instead of a
+live session. Supply app-scoped counters for one window and a measured cleanup
+outcome. Missing readings use reason codes. Never supply payload contents.
