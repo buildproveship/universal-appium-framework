@@ -130,3 +130,8 @@ export function collect<T, R>(
   if (!parsed.success) return { unavailable: "invalid" as const };
   return collector.measure(parsed.data, p);
 }
+
+export type Samples = {
+  readonly [K in Collector]:
+    z.input<(typeof collectors)[K]["schema"]> | z.infer<typeof unavailable>;
+};

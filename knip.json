@@ -3,6 +3,6 @@
   "entry": [
     "features/step-definitions/**/*.ts",
     "src/portal.ts",
-    "wdio.{android,ios}.conf.ts"
+    "wdio.{android,ios,companion}.conf.ts"
   ]
 }

@@ -1,5 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
-import { collect, collectors, type Collector } from "./collectors.js";
+import {
+  collect,
+  collectors,
+  type Collector,
+  type Samples,
+} from "./collectors.js";
 import {
   artifactV1,
   checked,
@@ -50,23 +55,15 @@ export async function profileV1(
   let data;
   try {
     const profile = checked(request, input);
-    if (
-      !isDeepStrictEqual(profile, checked(request, session.authorized)) ||
-      profile.frozenMs <= 1000 / profile.refreshHz
-    )
+    if (!isDeepStrictEqual(profile, checked(request, session.authorized)))
       throw new Error("Invalid profiling configuration");
-    data = {
-      version: 1,
-      profile,
-      startup: collect(collectors.startup, await read("startup"), profile),
-      frames: collect(collectors.frames, await read("frames"), profile),
-      resources: collect(
-        collectors.resources,
-        await read("resources"),
-        profile,
-      ),
-      network: collect(collectors.network, await read("network"), profile),
-    };
+    const [startup, frames, resources, network] = await Promise.all([
+      read("startup"),
+      read("frames"),
+      read("resources"),
+      read("network"),
+    ]);
+    data = measure(profile, { startup, frames, resources, network });
   } finally {
     try {
       await session.stop();
@@ -82,3 +79,34 @@ export async function profileV1(
   return checked(artifactV1, { ...data, cleanup });
 }
 export { evaluate, equivalent, inboxV1 } from "./adapter.js";
+
+export type { Samples };
+
+function measure(
+  profile: Request,
+  { startup, frames, resources, network }: Record<Collector, unknown>,
+) {
+  return {
+    version: 1 as const,
+    profile,
+    startup: collect(collectors.startup, startup, profile),
+    frames: collect(collectors.frames, frames, profile),
+    resources: collect(collectors.resources, resources, profile),
+    network: collect(collectors.network, network, profile),
+  };
+}
+
+// Replay completed captures through the same measurement path as live sessions.
+export function collectProfileV1(
+  input: Request,
+  samples: Samples,
+  cleanup: Artifact["cleanup"],
+): Artifact {
+  const profile = checked(request, input);
+  return checked(artifactV1, { ...measure(profile, samples), cleanup });
+}
+
+// Parsing reconstructs each strict object in schema order, including nested metrics.
+export function performanceStudioJsonV1(artifact: Artifact): string {
+  return JSON.stringify(checked(artifactV1, artifact));
+}

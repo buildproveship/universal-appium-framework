@@ -16,3 +16,13 @@ allowBuilds:
   edgedriver: false
   esbuild: false
   geckodriver: false
+  "@ast-grep/lang-bash": false
+  "@ast-grep/lang-csharp": false
+  "@ast-grep/lang-dart": false
+  "@ast-grep/lang-go": false
+  "@ast-grep/lang-java": false
+  "@ast-grep/lang-kotlin": false
+  "@ast-grep/lang-python": false
+  "@ast-grep/lang-rust": false
+  "@ast-grep/lang-swift": false
+  protobufjs: false

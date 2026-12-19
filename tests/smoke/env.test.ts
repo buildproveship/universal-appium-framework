@@ -23,7 +23,11 @@ function withEnv(
   try {
     fn();
   } finally {
-    process.env = prev;
+    for (const name of Object.keys(updates)) {
+      const previous = prev[name];
+      if (previous === undefined) Reflect.deleteProperty(process.env, name);
+      else process.env[name] = previous;
+    }
   }
 }
 
@@ -66,6 +70,12 @@ describe("Given centralized env readers in src/env.ts", () => {
   });
 
   it("buildChildEnv isolates TMPDIR/TMP/TEMP and BPS variables", () => {
+    withEnv({ GITHUB_TOKEN: "synthetic" }, () => {
+      assert.equal(
+        buildChildEnv("/tmp/run-42", "android").GITHUB_TOKEN,
+        undefined,
+      );
+    });
     const child = buildChildEnv("/tmp/run-42", "android");
     assert.equal(child.TMPDIR, "/tmp/run-42");
     assert.equal(child.TMP, "/tmp/run-42");

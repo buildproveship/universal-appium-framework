@@ -18,6 +18,7 @@
     "setup:check:android": "pnpm run setup:check && appium driver doctor uiautomator2",
     "setup:check:ios": "pnpm run setup:check && appium driver doctor xcuitest",
     "setup:check:app": "tsx scripts/check-app-path.ts",
+    "prove:starter-bridge": "tsx scripts/prove-starter-bridge.ts",
     "test:smoke:offline": "node --import tsx --test --test-concurrency=4 tests/smoke/*.test.ts",
     "test:setup": "node --import tsx --test --test-concurrency=4 tests/setup/*.test.ts",
     "lint": "eslint . --max-warnings 0",
@@ -33,7 +34,7 @@
   "devDependencies": {
     "@cucumber/gherkin": "42.0.1",
     "@cucumber/messages": "34.2.1",
-    "@pamirascent/code-governance": "^14.32.0",
+    "@pamirascent/code-governance": "^14.36.0",
     "@types/node": "22.19.11",
     "@wdio/allure-reporter": "10.1.0",
     "@wdio/appium-service": "10.1.1",
@@ -47,7 +48,8 @@
     "glob": "14.0.4",
     "prettier": "3.9.10",
     "tsx": "4.23.15",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
   },
   "prettier": "@pamirascent/code-governance/prettier",
   "license": "Apache-2.0",

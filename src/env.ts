@@ -1,3 +1,4 @@
+import { parseArgs } from "node:util";
 import type { Platform } from "./journey.js";
 import type { Profile } from "./profile.js";
 
@@ -30,11 +31,31 @@ export function buildChildEnv(
   platform: Platform,
 ): NodeJS.ProcessEnv {
   return {
-    ...process.env,
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([name]) =>
+        /^(?:HOME|PATH|USER|LOGNAME|SHELL|LANG|LC_ALL|TZ|SYSTEMROOT|COMSPEC|PATHEXT|JAVA_HOME|ANDROID_HOME|ANDROID_SDK_ROOT|ANDROID_USER_HOME|ANDROID_AVD_HOME|APPIUM_HOME|DEVELOPER_DIR|XCODE_SELECT_PATH|GRADLE_USER_HOME)$/i.test(
+          name,
+        ),
+      ),
+    ),
     TMPDIR: dir,
     TMP: dir,
     TEMP: dir,
     BPS_RUN_DIR: dir,
     BPS_PLATFORM: platform,
   };
+}
+
+export function singleArgument() {
+  const { positionals } = parseArgs({ allowPositionals: true });
+  if (positionals.length !== 1 || !positionals[0])
+    throw new Error("Expected one argument");
+  return positionals[0];
+}
+
+export function companionTheme() {
+  const theme = process.env.COMPANION_THEME;
+  if (theme !== "light" && theme !== "dark")
+    throw new Error("Set COMPANION_THEME to light or dark");
+  return theme;
 }

@@ -216,6 +216,8 @@ test("strict versioned projection, equivalent dimensions and inclusive budgets",
   assert.equal(openApiSchemaV1.additionalProperties, false);
   for (const bad of [
     { ...a, version: 2 },
+    { ...a, frames: { ...a.frames, jank: 99 } },
+    { ...a, profile: { ...a.profile, frozenMs: 1 } },
     { ...a, network: raw.network },
     { ...a, subject: seed },
   ]) {
@@ -284,6 +286,7 @@ test("scoped inbox handles retry, conflict, isolation, deletion and expiry", asy
     assert.throws(() => inbox.remove(android), /Access denied/);
   }
   scope = android;
+  assert.throws(() => inbox.remove({ ...android, attempt: 0 }));
   assert.deepEqual(inbox.inspect(android), a);
   assert.equal(inbox.remove(android), true);
   assert.equal(inbox.inspect(android), undefined);
@@ -381,4 +384,11 @@ test("cancellation before or during registration skips reads and releases the se
     assert.deepEqual(a.startup, { unavailable: "cancelled" });
     assert.equal(a.cleanup, "released");
   }
+});
+
+test("four independent profiling reads start before awaiting any result", async () => {
+  const { session, calls } = double(android);
+  const pending = profileV1(android, session, new AbortController().signal);
+  assert.deepEqual(calls, ["startup", "frames", "resources", "network"]);
+  assert.equal((await pending).cleanup, "released");
 });

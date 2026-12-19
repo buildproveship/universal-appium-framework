@@ -1,3 +1,4 @@
+import { project, privateDir } from "./src/paths.js";
 import { readPlatform, readRunDir } from "./src/env.js";
 import { readRun } from "./src/manifest.js";
 import { privateReporter } from "./src/reporter.js";
@@ -8,9 +9,10 @@ import { writeFileSync } from "node:fs";
 import type { Platform } from "./src/journey.js";
 
 export function mobileConfig(platform: Platform): WebdriverIO.Config {
-  const dir = readRunDir();
-  if (!dir || readPlatform() !== platform)
+  const input = readRunDir();
+  if (!input || readPlatform() !== platform)
     throw new Error("Use the validated test script");
+  const dir = privateDir(input);
   const { device, app, port, path } = readRun(platform, dir);
   const android = platform === "android";
   return {
@@ -20,7 +22,7 @@ export function mobileConfig(platform: Platform): WebdriverIO.Config {
     path,
     specs: [join(dir, "app-launch.feature")],
     maxInstances: 1,
-    logLevel: "silent",
+    logLevel: "warn",
     framework: "cucumber",
     reporters: ["spec", allureReporter(privateReporter(dir))],
     services: [
@@ -48,7 +50,7 @@ export function mobileConfig(platform: Platform): WebdriverIO.Config {
     connectionRetryTimeout: 120000,
     connectionRetryCount: 0,
     cucumberOpts: {
-      require: ["./features/step-definitions/app-launch.steps.ts"],
+      require: [join(project, "features/step-definitions/app-launch.steps.ts")],
       tags: "@smoke",
       timeout: 60000,
     },

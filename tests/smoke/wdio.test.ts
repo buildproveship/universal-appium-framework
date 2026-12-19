@@ -10,6 +10,8 @@ import { launch } from "../../src/device.js";
 
 import {
   mkdirSync,
+  readdirSync,
+  statSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -40,7 +42,7 @@ http.createServer(async (request,response)=>{
   value={sessionId:"synthetic",capabilities};
  }else if(request.url.endsWith("/source")){
   value="<hierarchy/>";
- }else if(request.method==="DELETE" && process.env.FAIL_CLOSE==="yes"){
+ }else if(request.method==="DELETE" && process.env.BPS_PLATFORM==="ios"){
   response.statusCode=500;
   value={error:"unknown error",message:"synthetic disconnect",stacktrace:""};
  }
@@ -58,7 +60,7 @@ for (const platform of ["android", "ios"] as const) {
     writeFileSync(join(dir, "appium"), endpoint, { mode: 0o700 });
     const android = platform === "android";
     const app = randomUUID() + (android ? ".apk" : ".app");
-    const path = join("apps", app);
+    const path = join(dir, app);
     if (android) writeFileSync(path, "test", { flag: "wx" });
     else mkdirSync(path);
     t.after(() => {
@@ -69,7 +71,7 @@ for (const platform of ["android", "ios"] as const) {
       app,
       device: "synthetic",
       environment: "test",
-      sha256: digest(path),
+      sha256: await digest(path),
     };
     const previous = process.env;
     process.env = {
@@ -81,16 +83,23 @@ for (const platform of ["android", "ios"] as const) {
         join(process.cwd(), "node_modules", ".bin") +
         delimiter +
         (previous.PATH ?? ""),
-      FAIL_CLOSE: android ? "no" : "yes",
     };
     t.after(() => {
       process.env = previous;
     });
     const result = await run(p, AbortSignal.timeout(45000), {
       root: join(dir, ".bps-mobile"),
+      buildRoot: dir,
       doctor: () => Promise.resolve(),
       launch,
     });
+    const logs = join(dir, ".bps-mobile", result.id, "diagnostics");
+    assert.equal(statSync(join(logs, "wdio.log")).mode & 0o777, 0o600);
+    assert.ok(
+      readdirSync(join(logs, "allure-results")).some((name) =>
+        name.endsWith("-result.json"),
+      ),
+    );
     assert.equal(result.observed, "native hierarchy present");
     assert.equal(result.cleanup, android ? "closed" : "unconfirmed");
     assert.equal(result.outcome, android ? "passed" : "infrastructure");
