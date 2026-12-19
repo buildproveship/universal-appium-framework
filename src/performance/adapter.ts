@@ -1,7 +1,9 @@
+import { retained } from "../retention.js";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import {
   artifactV1,
+  request,
   checked,
   type Artifact,
   type Request,
@@ -69,8 +71,9 @@ export function equivalent(left: Artifact, right: Artifact) {
 
 // Trusted host resolves a fresh authorized scope on each operation.
 export function inboxV1(authorize: () => Pick<Request, "tenant" | "project">) {
-  const entries = new Map<string, { value: Artifact; timer: NodeJS.Timeout }>();
-  function key(p: Request) {
+  const entries = retained<Artifact>();
+  function key(input: Request) {
+    const p = checked(request, input);
     const scope = authorize();
     if (scope.tenant !== p.tenant || scope.project !== p.project)
       throw new Error("Access denied");
@@ -82,23 +85,21 @@ export function inboxV1(authorize: () => Pick<Request, "tenant" | "project">) {
       const id = key(value.profile);
       const prior = entries.get(id);
       if (prior) {
-        if (!isDeepStrictEqual(prior.value, value))
+        if (!isDeepStrictEqual(prior, value))
           throw new Error("Conflicting delivery");
         return false;
       }
-      if (entries.size >= 256) throw new Error("Profiling capacity reached");
-      const timer = setTimeout(() => entries.delete(id), 3600000).unref();
-      entries.set(id, { value, timer });
+      if (entries.full) throw new Error("Profiling capacity reached");
+      entries.add(id, value);
+      entries.expire(id);
       return true;
     },
     inspect(p: Request) {
-      return structuredClone(entries.get(key(p))?.value);
+      return structuredClone(entries.get(key(p)));
     },
     remove(p: Request) {
       const id = key(p);
-      const entry = entries.get(id);
-      if (entry) clearTimeout(entry.timer);
-      return entries.delete(id);
+      return entries.remove(id);
     },
   };
 }

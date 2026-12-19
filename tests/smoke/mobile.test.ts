@@ -2,9 +2,15 @@
 // Review status: Not Reviewed
 // Evidence: synthetic
 // Scope: Exercises the local runner, private reports and portal with device and approval doubles.
+import { getEventListeners } from "node:events";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import {
+  chmodSync,
+  statSync,
+  symlinkSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -19,12 +25,17 @@ import { digest, validateProfile, type Profile } from "../../src/profile.js";
 import { expected, validateJourney } from "../../src/journey.js";
 import { run } from "../../src/run.js";
 import { portal } from "../../src/portal.js";
-import { launch, ToolBlocker } from "../../src/device.js";
+import { booted, doctor, launch, ToolBlocker } from "../../src/device.js";
 
-function fixture(t: TestContext) {
+async function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "mobile-"));
+
   const app = randomUUID() + ".apk";
-  const path = join("apps", app);
+  const buildRoot = mkdtempSync(join(tmpdir(), "build-"));
+  t.after(() => {
+    rmSync(buildRoot, { recursive: true, force: true });
+  });
+  const path = join(buildRoot, app);
   writeFileSync(path, "synthetic", { flag: "wx" });
   t.after(() => {
     rmSync(path, { force: true });
@@ -33,13 +44,14 @@ function fixture(t: TestContext) {
   const p: Profile = {
     app,
     platform: "android",
-    sha256: digest(path),
+    sha256: await digest(path),
     device: "emulator-5554",
     environment: "test",
   };
   const controller = new AbortController();
   const engine = {
     root,
+    buildRoot,
     doctor: () => Promise.resolve(),
     launch: (_profile: Profile, dir: string, _signal: AbortSignal) => {
       writeFileSync(join(dir, "observation"), "present");
@@ -51,7 +63,7 @@ function fixture(t: TestContext) {
 }
 
 test("unsafe or mismatched input cannot reach doctor", async (t) => {
-  const { p, engine, signal } = fixture(t);
+  const { p, engine, signal } = await fixture(t);
   for (const change of [
     { platform: "ios" },
     { platform: "other" },
@@ -95,7 +107,7 @@ test("the selected smoke must have exactly one approved implementation on both p
 });
 
 test("only the recorded observation can pass and private files are removed", async (t) => {
-  const { p, engine, signal } = fixture(t);
+  const { p, engine, signal } = await fixture(t);
   const report = await run(p, signal, engine);
   assert.equal(report.outcome, "passed");
   const dir = join(engine.root, report.id);
@@ -117,7 +129,7 @@ test("only the recorded observation can pass and private files are removed", asy
 });
 
 test("doctor blockers release locks, disconnected devices remain quarantined", async (t) => {
-  const { p, engine, signal } = fixture(t);
+  const { p, engine, signal } = await fixture(t);
   const blocked = await run(p, signal, {
     ...engine,
     doctor() {
@@ -138,7 +150,7 @@ test("doctor blockers release locks, disconnected devices remain quarantined", a
 });
 
 test("concurrent ownership, cancellation and verified recovery", async (t) => {
-  const { p, engine, signal, controller } = fixture(t);
+  const { p, engine, signal, controller } = await fixture(t);
   const active = run(p, signal, engine);
   const other = run(p, new AbortController().signal, engine);
   await Promise.resolve();
@@ -152,7 +164,7 @@ test("concurrent ownership, cancellation and verified recovery", async (t) => {
 });
 
 test("portal checks access on each operation and binds retries to approved inputs", async (t) => {
-  const { p, engine } = fixture(t);
+  const { p, engine } = await fixture(t);
   let count = 0;
   const client = portal(
     "one",
@@ -171,6 +183,7 @@ test("portal checks access on each operation and binds retries to approved input
   const binding = { caseRevision: "1", recipeRevision: "2", dataRevision: "3" };
   for (const invalid of [
     { ...access, version: 2 },
+    { ...access, extra: "untrusted" },
     { ...access, credential: "expired" },
     { ...access, credential: "foreign" },
   ]) {
@@ -199,8 +212,8 @@ test("portal checks access on each operation and binds retries to approved input
   assert.equal((await client.inspect(access, id)).outcome, "cancelled");
 });
 
-test("bundle digest orders UTF-8 names independently of the host locale", (t) => {
-  const { engine } = fixture(t);
+test("bundle digest orders UTF-8 names independently of the host locale", async (t) => {
+  const { engine } = await fixture(t);
   const names = ["\uE000", "\u{10000}"];
   const hash = createHash("sha256").update("directory\0");
   for (const name of names) {
@@ -214,39 +227,43 @@ test("bundle digest orders UTF-8 names independently of the host locale", (t) =>
       ]),
     );
   }
-  assert.equal(digest(engine.root), hash.digest("hex"));
+  assert.equal(await digest(engine.root), hash.digest("hex"));
 });
 
 test("detached launch handles missing executable and pre-existing cancellation", async (t) => {
-  const { p, engine, signal, controller } = fixture(t);
+  const { p, engine, signal, controller } = await fixture(t);
   const previous = process.env.PATH;
   try {
     process.env.PATH = engine.root;
     await assert.rejects(launch(p, engine.root, signal), { code: "ENOENT" });
+    assert.equal(getEventListeners(signal, "abort").length, 0);
+    await assert.rejects(launch(p, engine.root, signal), { code: "EEXIST" });
     writeFileSync(join(engine.root, "wdio"), "#!/bin/sh\nexec /bin/sleep 3\n", {
       mode: 0o700,
     });
     controller.abort();
-    assert.equal(await launch(p, engine.root, signal), null);
+    await assert.rejects(launch(p, engine.root, signal), {
+      name: "AbortError",
+    });
   } finally {
     process.env.PATH = previous;
   }
 });
 
-test("empty files and directories have distinct identities in simulator builds", (t) => {
-  const { engine } = fixture(t);
+test("empty files and directories have distinct identities in simulator builds", async (t) => {
+  const { engine } = await fixture(t);
   const entry = join(engine.root, "empty");
   writeFileSync(entry, "");
-  const file = digest(entry);
-  const bundle = digest(engine.root);
+  const file = await digest(entry);
+  const bundle = await digest(engine.root);
   rmSync(entry);
   mkdirSync(entry);
-  assert.notEqual(file, digest(entry));
-  assert.notEqual(bundle, digest(engine.root));
+  assert.notEqual(file, await digest(entry));
+  assert.notEqual(bundle, await digest(engine.root));
 });
 
 test("portal bounds active entries and expires completed results and retry keys together", async (t) => {
-  const { p, engine, signal } = fixture(t);
+  const { p, engine, signal } = await fixture(t);
   const report = await run(p, signal, engine);
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const client = portal(
@@ -273,14 +290,24 @@ test("portal bounds active entries and expires completed results and retry keys 
 });
 
 test("WDIO requires a private owned snapshot and refuses changed builds or features", async (t) => {
-  const { p, engine, signal } = fixture(t);
+  const { p, engine, signal } = await fixture(t);
   const { readRun, deviceKey } = await import("../../src/manifest.js");
   assert.throws(() => readRun("android", engine.root, engine.root));
   let verified = false;
   const normal = engine.launch;
   engine.launch = (profile, dir, abort) => {
     const read = () => readRun("android", dir, engine.root);
+    const streams = t.mock.method(fs, "createReadStream");
     assert.equal(read().device, p.device);
+    const manifest = join(dir, "manifest.json");
+    const original = readFileSync(manifest, "utf8");
+    writeFileSync(
+      manifest,
+      JSON.stringify({ ...JSON.parse(original), port: 80 }),
+    );
+    assert.throws(read);
+    writeFileSync(manifest, original);
+    assert.equal(streams.mock.callCount(), 0);
     assert.throws(() => readRun("ios", dir, engine.root));
     const app = join(dir, p.app);
     writeFileSync(app, "changed");
@@ -310,4 +337,173 @@ test("WDIO requires a private owned snapshot and refuses changed builds or featu
     ),
     "other",
   );
+});
+
+test("abort signals the detached group and releases listeners", async (t) => {
+  const { p, engine, controller, signal } = await fixture(t);
+  const previous = process.env.PATH;
+  process.env.PATH = engine.root;
+  t.after(() => {
+    process.env.PATH = previous;
+  });
+  writeFileSync(join(engine.root, "wdio"), "#!/bin/sh\nexec /bin/sleep 60\n", {
+    mode: 0o700,
+  });
+  const kills = t.mock.method(process, "kill");
+  const pending = launch(p, engine.root, signal);
+  controller.abort();
+  await pending;
+  const [pid, sig] = kills.mock.calls[0].arguments;
+  assert.ok(pid < 0);
+  assert.equal(sig, "SIGINT");
+  assert.deepEqual(kills.mock.calls.at(-1)?.arguments, [pid, "SIGKILL"]);
+  assert.equal(getEventListeners(signal, "abort").length, 0);
+});
+
+test("invalid profile and permissive or linked storage fail closed before staging", async (t) => {
+  const { p, engine, signal } = await fixture(t);
+  const invalid = await run({ ...p, device: "../private" }, signal, engine);
+  assert.equal(invalid.outcome, "blocked");
+  assert.doesNotMatch(JSON.stringify(invalid), /private/);
+  for (const mode of [0o755, 0o500]) {
+    chmodSync(engine.root, mode);
+    const report = await run(p, signal, engine);
+    assert.equal(report.outcome, "blocked");
+    assert.match(report.observed, /0700/);
+  }
+  chmodSync(engine.root, 0o700);
+  const link = join(engine.root, "link");
+  symlinkSync(engine.root, link);
+  assert.equal(
+    (await run(p, signal, { ...engine, root: link })).outcome,
+    "blocked",
+  );
+});
+
+test("non-project cwd, canonical parent aliases and final save failure release the device", async (t) => {
+  const { p, engine, signal } = await fixture(t);
+  const alias = join(engine.root, "alias");
+  symlinkSync(engine.root, alias);
+  engine.root = join(alias, "root");
+  const cwd = process.cwd();
+  process.chdir(alias);
+  try {
+    const normal = engine.launch;
+    const first = await run(p, signal, {
+      ...engine,
+      launch(profile, temp, abort) {
+        writeFileSync(join(temp, "..", "pending"), "collision");
+        return normal(profile, temp, abort);
+      },
+    });
+    assert.equal(first.outcome, "infrastructure");
+    assert.match(first.observed, /persist/);
+    assert.equal((await run(p, signal, engine)).outcome, "passed");
+  } finally {
+    process.chdir(cwd);
+  }
+});
+
+test("doctor failure keeps private stdout and stderr, missing WDIO releases the lock", async (t) => {
+  const { p, engine, signal } = await fixture(t);
+  const previous = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = previous;
+  });
+  process.env.PATH = engine.root;
+  symlinkSync(
+    join(
+      previous?.split(":").find((path) => existsSync(join(path, "git"))) ??
+        "/usr/bin",
+      "git",
+    ),
+    join(engine.root, "git"),
+  );
+  writeFileSync(join(engine.root, "adb"), "#!/bin/sh\necho device\n", {
+    mode: 0o700,
+  });
+  writeFileSync(
+    join(engine.root, "appium"),
+    "#!/bin/sh\necho private-detail\necho diagnostic >&2\nexit 2\n",
+    { mode: 0o700 },
+  );
+  const result = await run(p, signal, { ...engine, doctor });
+  assert.equal(result.outcome, "blocked");
+  assert.doesNotMatch(JSON.stringify(result), /private-detail|diagnostic/);
+  const log = join(engine.root, result.id, "diagnostics", "doctor.log");
+  assert.match(readFileSync(log, "utf8"), /private-detail\ndiagnostic/);
+  assert.equal(statSync(log).mode & 0o777, 0o600);
+  const missing = await run(p, signal, { ...engine, launch });
+  assert.equal(missing.cleanup, "no session");
+  assert.match(missing.observed, /WDIO/);
+  assert.equal((await run(p, signal, engine)).outcome, "passed");
+});
+
+test("multi-chunk APK digest matches sha256sum and symlinks are rejected", async (t) => {
+  const { engine } = await fixture(t);
+  const data = Buffer.alloc(131073, 42);
+  const path = join(engine.root, "large.apk");
+  writeFileSync(path, data);
+  const streams = t.mock.method(fs, "createReadStream");
+  assert.equal(
+    await digest(path),
+    createHash("sha256").update(data).digest("hex"),
+  );
+  assert.equal(streams.mock.callCount(), 1);
+  assert.equal(streams.mock.calls[0].result?.readableHighWaterMark, 65536);
+  const link = join(engine.root, "link");
+  symlinkSync(path, link);
+  await assert.rejects(digest(link), /regular/);
+});
+
+test("invalid CLI arity, platform and flags produce safe usage without stacks", () => {
+  for (const script of ["run", "build-id"]) {
+    for (const args of [[], ["--private-value"], ["a", "b"], ["invalid"]]) {
+      const result = spawnSync(
+        process.execPath,
+        ["--import", "tsx", "scripts/" + script + ".ts", ...args],
+        { encoding: "utf8" },
+      );
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /^Usage:/);
+      assert.doesNotMatch(result.stderr, /private-value|\n\s+at /);
+    }
+  }
+});
+
+test("simctl requires exact available booted UDID in structured output", () => {
+  const item = { state: "Booted", udid: "approved", isAvailable: true };
+  for (const variant of [
+    item,
+    { ...item, state: "Shutdown" },
+    { ...item, udid: "other", name: "(approved)" },
+    { ...item, isAvailable: false },
+  ]) {
+    assert.equal(
+      booted(JSON.stringify({ devices: { iOS: [variant] } }), "approved"),
+      variant === item,
+    );
+  }
+  assert.throws(() => booted("invalid", "approved"), ToolBlocker);
+});
+
+test("diagnostic collision preserves evidence without holding a closed device", async (t) => {
+  const { p, engine, signal } = await fixture(t);
+  const report = await run(p, signal, {
+    ...engine,
+    launch(profile, temp, abort) {
+      writeFileSync(join(temp, "..", "diagnostics"), "collision");
+      writeFileSync(join(temp, "diagnostics", "proof"), "saved");
+      return engine.launch(profile, temp, abort);
+    },
+  });
+  assert.equal(report.outcome, "infrastructure");
+  assert.equal(
+    readFileSync(
+      join(engine.root, report.id, "temp", "diagnostics", "proof"),
+      "utf8",
+    ),
+    "saved",
+  );
+  assert.equal((await run(p, signal, engine)).outcome, "passed");
 });

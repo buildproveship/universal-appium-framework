@@ -1,0 +1,49 @@
+name: Companion ios
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  push:
+    tags: ["release-proof-*"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ios-release-proof
+  cancel-in-progress: true
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      BPS_PLATFORM: ios
+      BPS_ENV: test
+      IOS_BUILD: Companion.app
+      IOS_SHA256: ${{ vars.IOS_SHA256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: companion-ios
+          path: apps
+          github-token: ${{ github.token }}
+          run-id: ${{ vars.COMPANION_BUILD_RUN }}
+      - run: |
+          unzip -q apps/Companion.zip -d apps
+          pnpm run appium:drivers:ios
+          bash scripts/companion-ci.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: release-proof-${{ github.sha }}
+          path: proof/
+          retention-days: 7
+          if-no-files-found: error
