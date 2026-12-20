@@ -12,7 +12,10 @@ const workflow = z.object({
   on: z.unknown(),
   jobs: z.record(
     z.string(),
-    z.object({ "timeout-minutes": z.int().positive(), "runs-on": z.string() }),
+    z.object({
+      "timeout-minutes": z.int().positive(),
+      "runs-on": z.union([z.string(), z.array(z.string()).min(1)]),
+    }),
   ),
   concurrency: z
     .object({ group: z.string(), "cancel-in-progress": z.literal(true) })
@@ -49,8 +52,16 @@ for (const file of readdirSync(directory).filter((f) => /\.ya?ml$/u.test(f)))
     const ios = file === "ios.yml";
     const android = file === "android.yml";
     const config = validate(read(file), ios ? 35 : android ? 25 : 15);
+    const pr = file === "pr.yml";
     for (const job of Object.values(config.jobs))
-      assert.equal(job["runs-on"], ios ? "macos-15" : "ubuntu-24.04");
+      assert.deepEqual(
+        job["runs-on"],
+        ios
+          ? "macos-15"
+          : pr
+            ? ["self-hosted", "linux", "ARM64", "bps-ci-arm64"]
+            : "ubuntu-24.04",
+      );
     if (ios || android) assert.ok(config.concurrency);
     if (ios) {
       assert.equal(config.concurrency?.group, "ios-release-proof");
