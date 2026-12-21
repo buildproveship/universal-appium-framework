@@ -15,7 +15,7 @@ Given("I enter the demo workspace with the simulated passkey", async () => {
   await hierarchy("Live pulse");
 });
 When("I follow the new pin from Pulse", async () => {
-  await tap("New pin · Check the RSVP button");
+  await tap("New pin · Review RSVP button placement");
   await hierarchy("390 × 844 · 72h TTL");
 });
 Then("every preview role masks contact data", async () => {
