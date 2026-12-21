@@ -7,7 +7,7 @@ const scope = z.strictObject({ target });
 
 const companionLabel = z.enum([
   "Simulate passkey",
-  "New pin · Check the RSVP button",
+  "New pin · Review RSVP button placement",
   "Request clarification",
   "Resolve",
   "Proof",
